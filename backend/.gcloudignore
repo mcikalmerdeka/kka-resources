@@ -1,0 +1,11 @@
+.gcloudignore
+.git
+.gitignore
+.env
+.env.*
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+deploy.ps1
+uv.lock
