@@ -27,9 +27,10 @@ async def chat(chat_request: ChatRequest):
     Main chat endpoint supporting OpenAI models with full customization.
     
     - **prompt**: User's question or message
-    - **model**: OpenAI model to use (default: gpt-5.4-nano-2026-03-17)
+    - **model**: OpenAI model to use (default: gpt-6-luna)
     - **max_tokens**: Maximum tokens in response (mapped to max_completion_tokens for newer models)
-    - **temperature**: Creativity level (0-1)
+    - **temperature**: Creativity level (0-1); only sent when reasoning_effort is "none"
+    - **reasoning_effort**: Thinking effort (default: low); forced to "none" for web-search tool calls
     - **system_message**: Optional custom system prompt
     - **history**: Optional conversation history [{"role": "user/assistant", "content": "..."}]
     """
@@ -61,15 +62,23 @@ async def chat(chat_request: ChatRequest):
         # Add current user message
         messages.append({"role": "user", "content": chat_request.prompt})
         
+        # gpt-6-luna only supports function calling on Chat Completions when
+        # reasoning effort is "none", so search-enabled requests fall back to none.
+        reasoning_effort = "none" if tools else chat_request.reasoning_effort
+
         # Build request payload
         # GPT-5.4+ models use max_completion_tokens instead of max_tokens
         payload = {
             "model": chat_request.model,
             "messages": messages,
             "max_completion_tokens": chat_request.max_tokens,
-            "temperature": chat_request.temperature,
+            "reasoning_effort": reasoning_effort,
         }
-        
+
+        # Reasoning models reject temperature unless reasoning effort is "none"
+        if reasoning_effort == "none":
+            payload["temperature"] = chat_request.temperature
+
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice
@@ -126,8 +135,10 @@ async def chat(chat_request: ChatRequest):
                     "model": chat_request.model,
                     "messages": messages,
                     "max_completion_tokens": chat_request.max_tokens,
-                    "temperature": chat_request.temperature
+                    "reasoning_effort": reasoning_effort,
                 }
+                if reasoning_effort == "none":
+                    follow_up_payload["temperature"] = chat_request.temperature
                 
                 response = await client.post(
                     "https://api.openai.com/v1/chat/completions",
@@ -174,7 +185,7 @@ async def chat_elementary(request: ChatRequest):
     Supports conversation history for multi-turn conversations.
     """
     # Override settings for elementary level
-    request.model = "gpt-5.4-nano-2026-03-17"
+    request.model = "gpt-6-luna"
     request.max_tokens = 750
     request.temperature = 0.5
     if not request.system_message:
@@ -194,7 +205,7 @@ async def chat_middle(request: ChatRequest):
     Supports conversation history for multi-turn conversations.
     """
     # Override settings for middle school level
-    request.model = "gpt-5.4-nano-2026-03-17"
+    request.model = "gpt-6-luna"
     request.max_tokens = 750
     request.temperature = 0.5
     if not request.system_message:
@@ -214,7 +225,7 @@ async def chat_highschool(request: ChatRequest):
     Supports conversation history for multi-turn conversations.
     """
     # Override settings for high school level
-    request.model = "gpt-5.4-nano-2026-03-17"
+    request.model = "gpt-6-luna"
     request.max_tokens = 750
     request.temperature = 0.5
     if not request.system_message:

@@ -34,8 +34,7 @@ Gunakan contoh atau analogi jika membantu pemahaman.`;
 
     try {
       const response = await chatService.sendMessage({
-        prompt: prompt,
-        model: "gpt-4.1-mini"
+        prompt: prompt
       }, 'middle');
       
       setSolution(response.response);

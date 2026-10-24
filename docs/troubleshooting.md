@@ -324,11 +324,12 @@ Edit `backend/main.py`:
 To change models or parameters:
 
 ```python
-# In backend/main.py
+# In backend/models.py
 class ChatRequest(BaseModel):
-    model: str = "gpt-4.1-mini"  # Change default model
+    model: str = "gpt-6-luna"  # Change default model
     max_tokens: int = 250  # Change token limit
-    temperature: float = 0.7  # Change creativity
+    temperature: float = 0.5  # Change creativity (only sent when reasoning_effort is "none")
+    reasoning_effort: str = "low"  # Thinking effort: none, low, medium, high, xhigh, max
 ```
 
 ---

@@ -31,8 +31,7 @@ export default function StoryGeneratorPage() {
 
     try {
       const response = await chatService.sendMessage({
-        prompt: prompt,
-        model: "gpt-4.1-mini"
+        prompt: prompt
       }, 'elementary');
       
       setStory(response.response);

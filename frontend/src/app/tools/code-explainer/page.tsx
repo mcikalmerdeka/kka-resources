@@ -59,8 +59,7 @@ ${detailInstructions[level]}. Jelaskan:
 
     try {
       const response = await chatService.sendMessage({
-        prompt: prompt,
-        model: "gpt-4.1-mini"
+        prompt: prompt
       }, 'highschool');
       
       setExplanation(response.response);

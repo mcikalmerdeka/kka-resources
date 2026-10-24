@@ -30,7 +30,7 @@ This backend acts as a proxy between student notebooks and OpenAI's API, providi
 
 - **API Key Authentication**: Secure access control via X-API-Key header
 - **Rate Limiting**: 10 requests/minute per IP to prevent abuse
-- **Cost Management**: Uses efficient gpt-4.1-mini model
+- **Cost Management**: Uses efficient gpt-6-luna model
 - **Educational Optimization**: Age-appropriate system prompts
 - **Centralized Control**: No OpenAI API keys needed by students
 - **Conversation Memory**: Support for maintaining chat history
@@ -267,7 +267,7 @@ POST /chat
 Headers: X-API-Key: your-backend-api-key
 Body: {
   "prompt": "Explain AI",
-  "model": "gpt-4.1-mini",
+  "model": "gpt-6-luna",
   "max_tokens": 250,
   "temperature": 0.7,
   "system_message": "You are a helpful teacher",
@@ -283,7 +283,7 @@ Body: {
 ```json
 {
   "response": "AI is...",
-  "model": "gpt-4.1-mini",
+  "model": "gpt-6-luna",
   "tokens_used": {
     "prompt": 15,
     "completion": 45,
@@ -311,7 +311,7 @@ response = requests.post(
     headers={"X-API-Key": "your-backend-api-key"},
     json={
         "prompt": "What about cats?",
-        "model": "gpt-4.1-mini",
+        "model": "gpt-6-luna",
         "max_tokens": 300,
         "temperature": 0.7,
         "system_message": "You are a computer science teacher",
@@ -386,7 +386,7 @@ curl -X POST "https://your-backend.run.app/chat" \
   -H "Content-Type: application/json" \
   -d '{
     "prompt": "Explain AI",
-    "model": "gpt-4.1-mini",
+    "model": "gpt-6-luna",
     "max_tokens": 250,
     "history": [
       {"role": "user", "content": "What is programming?"},
@@ -505,7 +505,8 @@ Edit `main.py` to customize:
 
 ```python
 class ChatRequest(BaseModel):
-    model: str = "gpt-4.1-mini"  # Change default model
+    model: str = "gpt-6-luna"  # Change default model
+    reasoning_effort: str = "low"  # Thinking effort (forced to "none" for tool calls)
 ```
 
 ### Token Limits
@@ -597,12 +598,12 @@ To modify rate limits in `main.py`:
 
 ## Cost Management
 
-### Estimates (as of 2024)
+### Estimates (as of 2026)
 
-**gpt-4.1-mini pricing**:
+**gpt-6-luna pricing**:
 
-- Input: $0.15 per 1M tokens
-- Output: $0.60 per 1M tokens
+- Input: $0.10 per 1M tokens
+- Output: $0.50 per 1M tokens
 
 **Typical request** (250 tokens output):
 
@@ -617,7 +618,7 @@ To modify rate limits in `main.py`:
 
 ### Cost Optimization
 
-1. **Use efficient models**: gpt-4.1-mini is 10x cheaper than GPT-4
+1. **Use efficient models**: gpt-6-luna is our most cost-effective model
 2. **Limit max_tokens**: Keep responses concise (250-400 tokens)
 3. **Rate limiting**: Prevents abuse and runaway costs
 4. **Monitor usage**: Set up billing alerts in Google Cloud

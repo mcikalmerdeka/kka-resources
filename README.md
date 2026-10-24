@@ -168,15 +168,15 @@ These applications are designed to support the official Indonesian AI curriculum
            │ API Call       • Conversation memory support
            ↓                • No data storage
 ┌─────────────────────┐
-│  OpenAI API         │  ← GPT-4.1-mini (cost-effective & capable)
-│  (gpt-4.1-mini)     │
+│  OpenAI API         │  ← GPT-6 Luna (cost-effective & capable)
+│  (gpt-6-luna)       │
 └─────────────────────┘
 ```
 
 ### Why This Architecture?
 
 - **Secure**: API key authentication prevents unauthorized access
-- **Cost-effective**: Shared backend with efficient gpt-4.1-mini model
+- **Cost-effective**: Shared backend with efficient gpt-6-luna model
 - **Safe**: Rate limiting prevents abuse, no conversation storage
 - **Educational**: Age-appropriate system prompts for each phase
 - **Simple**: Students just run notebooks with obfuscated credentials
@@ -307,7 +307,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
 
 - **Frontend**: Next.js 14 (Web App) / Google Colab + Gradio (Notebooks)
 - **Backend**: FastAPI + Google Cloud Run
-- **AI Model**: OpenAI GPT-4.1-mini
+- **AI Model**: OpenAI GPT-6 Luna (gpt-6-luna)
 - **Language**: Python 3.11+
 - **Dependencies**: See `pyproject.toml`
 
