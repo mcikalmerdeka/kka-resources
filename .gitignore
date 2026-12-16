@@ -33,11 +33,6 @@ env/
 .env.local
 !.env.local
 
-# Jupyter Notebook
-.ipynb_checkpoints
-*/.ipynb_checkpoints/*
-notebooks/
-
 # IDEs
 .vscode/
 .idea/
@@ -62,13 +57,11 @@ Thumbs.db
 
 # Project specific
 *.pdf
-experiments/*_temp.ipynb
 assets/screenshots/*.tmp
 
 # Others
 others/
 assets/
-INSTRUCTIONS.md
 design-inspirations/
 
 # Cloud

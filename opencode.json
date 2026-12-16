@@ -3,10 +3,6 @@
   "plugin": ["superpowers@git+https://github.com/obra/superpowers.git"],
   "mcp": {
     "servers": {
-      "gradio": {
-        "type": "remote",
-        "url": "https://gradio-docs-mcp.hf.space/gradio_api/mcp/"
-      },
       "apify": {
         "type": "remote",
         "url": "https://mcp.apify.com/?tools=docs"

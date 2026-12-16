@@ -14,7 +14,7 @@ FastAPI educational LLM proxy for the Indonesian **Koding dan Kecerdasan Artifis
 ## Architecture
 
 ```
-Next.js frontend / Colab notebooks
+Next.js frontend
         │  POST /chat, /chat/elementary, /chat/middle, /chat/highschool
         │  Header: X-API-Key
         ▼
@@ -131,7 +131,7 @@ uv export --no-hashes --no-dev --format requirements-txt -o requirements.txt
 | `API_KEY` | Yes | Shared secret clients send as `X-API-Key` |
 | `TAVILY_API_KEY` | For search | Tavily free-tier key; search degrades gracefully if missing |
 | `GOOGLE_PROJECT_ID` | Deploy only | Google Cloud project for deployment |
-| `BACKEND_API_URL` | Deploy only | Deployed service URL used by notebooks/docs |
+| `BACKEND_API_URL` | Deploy only | Deployed service URL used by deployment scripts/docs |
 
 ## Behavior & Error Handling
 

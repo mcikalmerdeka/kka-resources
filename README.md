@@ -47,7 +47,6 @@ FastAPI backend (middleware: CORS → API key → rate limit)
 │   ├── tools/         # BaseTool + TavilySearchTool
 │   └── tests/         # pytest suite (mocked HTTP transport)
 ├── docs/              # teacher guide, troubleshooting, specs and plans
-├── notebooks/         # optional Colab notebooks
 ├── others/            # curriculum reference PDFs (local, gitignored)
 └── README.md
 ```

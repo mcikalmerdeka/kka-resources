@@ -51,7 +51,7 @@ Success means: all automated gates pass, every route works in both languages and
 
 - No redesign of the authentication model or API-key exposure strategy.
 - No paid OpenAI web-search tool usage.
-- No notebook content changes (notebooks are outside the web app; docs note API contract changes where relevant).
+- No changes to the curriculum reference PDFs.
 - No image/audio generation tools (model/backend do not support them in this scope).
 - No teacher/admin analytics or student progress tracking.
 
