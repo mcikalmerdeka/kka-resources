@@ -1,232 +1,266 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
-import { Code, Send, Loader2 } from 'lucide-react';
-import { chatService } from '@/lib/api';
-import MarkdownRenderer from '@/components/MarkdownRenderer';
-import Editor from 'react-simple-code-editor';
-import { highlight, languages } from 'prismjs';
-import 'prismjs/components/prism-clike';
-import 'prismjs/components/prism-javascript';
-import 'prismjs/components/prism-python';
-import 'prismjs/components/prism-java';
-import 'prismjs/components/prism-c';
-import 'prismjs/components/prism-cpp';
-import 'prismjs/themes/prism.css';
-import Prism from 'prismjs';
-import { PageWrapper } from '@/components/PageWrapper';
+import { useState } from "react";
+import Editor from "react-simple-code-editor";
+import { highlight, languages } from "prismjs";
+import "prismjs/components/prism-clike";
+import "prismjs/components/prism-javascript";
+import "prismjs/components/prism-python";
+import "prismjs/components/prism-java";
+import "prismjs/components/prism-c";
+import "prismjs/components/prism-cpp";
+import "prismjs/components/prism-markup";
+import "prismjs/components/prism-css";
+import "prismjs/themes/prism.css";
+import { Code, Loader2, Send } from "lucide-react";
+
+import { PageWrapper } from "@/components/PageWrapper";
+import { ExampleList } from "@/components/tools/ExampleList";
+import { OutputPanel } from "@/components/tools/OutputPanel";
+import { ToolHowItWorks } from "@/components/tools/ToolHowItWorks";
+import { ToolWorkspace } from "@/components/tools/ToolWorkspace";
+import type { ToolExample } from "@/data/tool-configs/types";
+import { getToolBySlug } from "@/data/tools";
+import { chatService, getChatErrorMessage } from "@/lib/api";
+import { pick, useTranslation } from "@/lib/i18n";
+import { useThinkingEffort } from "@/lib/preferences";
+
+const LANGUAGE_LIST = ["Python", "JavaScript", "Java", "C++", "HTML/CSS"] as const;
+type CodeLanguage = (typeof LANGUAGE_LIST)[number];
+
+const PRISM_GRAMMAR: Record<CodeLanguage, string> = {
+  Python: "python",
+  JavaScript: "javascript",
+  Java: "java",
+  "C++": "cpp",
+  "HTML/CSS": "markup",
+};
+
+type ExplanationLevel = "Simple" | "Detailed" | "Advanced";
+const LEVELS: ExplanationLevel[] = ["Simple", "Detailed", "Advanced"];
+
+const examples: ToolExample[] = [
+  {
+    label: { id: "Faktorial rekursif (Python)", en: "Recursive factorial (Python)" },
+    values: {
+      language: "Python",
+      level: "Detailed",
+      code: "def factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n - 1)",
+    },
+  },
+  {
+    label: { id: "Perulangan (JavaScript)", en: "Looping (JavaScript)" },
+    values: {
+      language: "JavaScript",
+      level: "Simple",
+      code: "for (let i = 0; i < 5; i++) {\n  console.log(i);\n}",
+    },
+  },
+  {
+    label: { id: "Struktur HTML", en: "HTML structure" },
+    values: {
+      language: "HTML/CSS",
+      level: "Simple",
+      code: "<!DOCTYPE html>\n<html>\n  <body>\n    <h1>Hello World</h1>\n    <p>This is a paragraph.</p>\n  </body>\n</html>",
+    },
+  },
+];
 
 export default function CodeExplainerPage() {
-  const [code, setCode] = useState('');
-  const [language, setLanguage] = useState('Python');
-  const [level, setLevel] = useState('Simple');
-  const [explanation, setExplanation] = useState('');
+  const { locale, t } = useTranslation();
+  const { effort } = useThinkingEffort();
+  const tool = getToolBySlug("code-explainer");
+  const [code, setCode] = useState("");
+  const [language, setLanguage] = useState<CodeLanguage>("Python");
+  const [level, setLevel] = useState<ExplanationLevel>("Simple");
+  const [explanation, setExplanation] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const hiddenInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (hiddenInputRef.current) {
-      hiddenInputRef.current.setCustomValidity('');
+  const levelLabel = (value: ExplanationLevel) => {
+    if (value === "Simple") return t("codeExplainer.levelSimple");
+    if (value === "Detailed") return t("codeExplainer.levelDetailed");
+    return t("codeExplainer.levelAdvanced");
+  };
+
+  const explainCode = async () => {
+    if (!code.trim()) {
+      setError(t("codeExplainer.codeRequired"));
+      return;
     }
-  }, [code]);
+    if (isLoading) return;
 
-  const languagesList = ["Python", "JavaScript", "Java", "C++", "HTML/CSS"];
-  const levels = ["Simple", "Detailed", "Advanced"];
+    const detailInstruction: Record<ExplanationLevel, string> = {
+      Simple: "Explain very simply for a beginner, with short sentences and an everyday analogy.",
+      Detailed: "Give a detailed explanation with small examples.",
+      Advanced: "Explain the technical concepts, edge cases, and best practices.",
+    };
+    const responseLanguage = locale === "id" ? "Bahasa Indonesia" : "English";
 
-  const handleExplain = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!code || isLoading) return;
+    const prompt =
+      `Explain the following ${language} code:\n\n` +
+      "```" +
+      language.toLowerCase() +
+      `\n${code.trim()}\n` +
+      "```\n\n" +
+      `${detailInstruction[level]} Use ${responseLanguage}.\n` +
+      "Include:\n1. What this code does\n2. How it works step by step\n" +
+      "3. Which programming concepts are used\n4. One possible bug or improvement, if any.";
 
     setIsLoading(true);
-    setExplanation('');
-
-    const detailInstructions: Record<string, string> = {
-      "Simple": "Jelaskan dengan sangat sederhana untuk pemula",
-      "Detailed": "Berikan penjelasan detail dengan contoh",
-      "Advanced": "Jelaskan konsep teknis dan best practices"
-    };
-
-    const prompt = `Jelaskan kode ${language} berikut ini:
-
-\`\`\`${language}
-${code}
-\`\`\`
-
-${detailInstructions[level]}. Jelaskan:
-1. Apa yang dilakukan kode ini
-2. Bagaimana cara kerjanya (langkah demi langkah)
-3. Konsep programming apa yang digunakan`;
-
+    setError(null);
+    setExplanation("");
     try {
-      const response = await chatService.sendMessage({
-        prompt: prompt
-      }, 'highschool');
-      
+      const response = await chatService.sendMessage(
+        {
+          prompt,
+          reasoning_effort: effort,
+          language: locale,
+        },
+        "highschool"
+      );
       setExplanation(response.response);
-    } catch (error) {
-      console.error(error);
-      setExplanation("Maaf, terjadi kesalahan saat menjelaskan kode. Silakan coba lagi.");
+    } catch (err) {
+      setError(getChatErrorMessage(err, locale));
     } finally {
       setIsLoading(false);
     }
   };
 
+  const highlightCode = (input: string) => {
+    const grammarKey = PRISM_GRAMMAR[language] ?? "markup";
+    const grammar = languages[grammarKey] ?? languages.javascript;
+    return highlight(input, grammar, grammarKey);
+  };
+
   return (
     <PageWrapper
       header={{
-        title: "Code Explainer",
-        description: "AI Tool",
-        icon: <Code className="w-6 h-6 text-green-600" />,
+        title: pick(tool?.title ?? { id: "Code Explainer", en: "Code Explainer" }, locale),
+        icon: <Code className="h-6 w-6" />,
+        accent: tool?.accent,
       }}
     >
-      <div className="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
-        <div className="p-6 border-b bg-green-50">
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Code className="w-8 h-8 text-green-600" />
-            Code Explainer
-          </h1>
-          <p className="text-gray-600 mt-2">Pahami kode program dengan penjelasan AI yang mudah dimengerti.</p>
-        </div>
-
-        <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Input Section */}
-          <div className="space-y-6">
-            <form onSubmit={handleExplain} className="space-y-4 h-full flex flex-col">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bahasa</label>
+      <ToolWorkspace
+        accent={tool?.accent}
+        input={
+          <>
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void explainCode();
+              }}
+              className="space-y-5"
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="code-language" className="block text-sm font-medium text-foreground">
+                    {t("codeExplainer.language")}
+                  </label>
                   <select
+                    id="code-language"
                     value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                    onChange={(event) => setLanguage(event.target.value as CodeLanguage)}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
-                    {languagesList.map(l => (
-                      <option key={l} value={l}>{l}</option>
+                    {LANGUAGE_LIST.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Level Penjelasan</label>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="code-level" className="block text-sm font-medium text-foreground">
+                    {t("codeExplainer.level")}
+                  </label>
                   <select
+                    id="code-level"
                     value={level}
-                    onChange={(e) => setLevel(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                    onChange={(event) => setLevel(event.target.value as ExplanationLevel)}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
-                    {levels.map(l => (
-                      <option key={l} value={l}>{l}</option>
+                    {LEVELS.map((item) => (
+                      <option key={item} value={item}>
+                        {levelLabel(item)}
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div className="flex-1 min-h-[300px] border border-gray-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-green-500 focus-within:border-transparent bg-gray-50 relative">
-                <label className="block text-sm font-medium text-gray-700 mb-1 px-4 pt-2">Kode Anda</label>
-                <div className="h-full font-mono text-sm relative">
-                  <input 
-                    ref={hiddenInputRef}
-                    type="text" 
-                    value={code} 
-                    onChange={() => {}} 
-                    required 
-                    className="absolute opacity-0 w-px h-px -z-10"
-                    onInvalid={(e) => (e.target as HTMLInputElement).setCustomValidity('Mohon masukkan kode yang ingin dijelaskan')}
-                  />
+              <div className="space-y-1.5">
+                <label htmlFor="code-editor-area" className="block text-sm font-medium text-foreground">
+                  {t("codeExplainer.code")}
+                </label>
+                <div className="code-editor overflow-hidden rounded-xl border border-border bg-muted/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
                   <Editor
                     value={code}
-                    onValueChange={code => setCode(code)}
-                    highlight={code => highlight(code, languagesList.includes(language) ? Prism.languages[language.toLowerCase()] || Prism.languages.javascript : Prism.languages.javascript, language)}
+                    onValueChange={setCode}
+                    highlight={highlightCode}
                     padding={16}
-                    placeholder="Tempel kode Anda di sini..."
-                    className="min-h-[300px]"
+                    placeholder={t("codeExplainer.placeholder")}
+                    textareaId="code-editor-area"
+                    className="min-h-[280px] font-mono text-sm"
                     textareaClassName="focus:outline-none"
                     style={{
-                      fontFamily: '"Fira code", "Fira Mono", monospace',
+                      fontFamily: "var(--font-geist-mono), ui-monospace, monospace",
                       fontSize: 14,
-                      backgroundColor: '#f9fafb',
-                      minHeight: '300px',
+                      minHeight: "280px",
                     }}
                   />
                 </div>
               </div>
+
+              {error && !explanation ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2 font-medium"
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ backgroundColor: tool?.accent ?? "#16a34a" }}
               >
                 {isLoading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Sedang Menganalisis...
-                  </>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <>
-                    <Send className="w-5 h-5" />
-                    Jelaskan Kode
-                  </>
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 )}
+                {isLoading ? t("codeExplainer.loading") : t("codeExplainer.submit")}
               </button>
             </form>
 
-            {/* Examples Section */}
-            <div className="pt-6 border-t border-gray-100">
-              <h3 className="text-sm font-semibold text-gray-500 mb-3 uppercase tracking-wider">Contoh Kode</h3>
-              <div className="grid grid-cols-1 gap-3">
-                {[
-                  { 
-                    label: "Faktorial (Python)", 
-                    lang: "Python", 
-                    level: "Detailed",
-                    code: "def factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n-1)" 
-                  },
-                  { 
-                    label: "Looping (JavaScript)", 
-                    lang: "JavaScript", 
-                    level: "Simple",
-                    code: "for (let i = 0; i < 5; i++) {\n    console.log(i);\n}" 
-                  },
-                  {
-                    label: "HTML Structure",
-                    lang: "HTML/CSS",
-                    level: "Simple",
-                    code: "<!DOCTYPE html>\n<html>\n<body>\n    <h1>Hello World</h1>\n    <p>This is a paragraph.</p>\n</body>\n</html>"
-                  }
-                ].map((ex, i) => (
-                  <button
-                    key={i}
-                    onClick={() => {
-                      setCode(ex.code);
-                      setLanguage(ex.lang);
-                      setLevel(ex.level);
-                    }}
-                    className="text-left p-3 rounded-lg border border-gray-200 hover:bg-green-50 hover:border-green-200 transition-all group"
-                  >
-                    <div className="font-medium text-gray-700 group-hover:text-green-700 text-sm">
-                      {ex.label}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1">{ex.level} Explanation</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Output Area */}
-          <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 min-h-[500px] overflow-y-auto">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">Penjelasan:</h3>
-            {explanation ? (
-              <div className="prose prose-green max-w-none">
-                <MarkdownRenderer content={explanation} />
-              </div>
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-gray-400 text-center">
-                <Code className="w-12 h-12 mb-3 opacity-20" />
-                <p>Penjelasan akan muncul di sini.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+            <ExampleList
+              examples={examples}
+              locale={locale}
+              onSelect={(values) => {
+                setLanguage(String(values.language ?? "Python") as CodeLanguage);
+                setLevel(String(values.level ?? "Simple") as ExplanationLevel);
+                setCode(String(values.code ?? ""));
+                setError(null);
+              }}
+            />
+          </>
+        }
+        output={
+          <OutputPanel
+            title={t("codeExplainer.outputTitle")}
+            content={explanation}
+            isLoading={isLoading}
+            loadingText={t("codeExplainer.loading")}
+            error={error}
+            onRetry={() => void explainCode()}
+            emptyText={t("codeExplainer.empty")}
+            icon={<Code className="h-10 w-10" />}
+          />
+        }
+      />
+      {tool ? <ToolHowItWorks howItWorks={tool.howItWorks} /> : null}
     </PageWrapper>
   );
 }

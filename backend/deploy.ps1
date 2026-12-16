@@ -42,4 +42,5 @@ gcloud run deploy llm-proxy `
   --set-env-vars OPENAI_API_KEY=$env:OPENAI_API_KEY `
   --set-env-vars API_KEY=$env:API_KEY `
   --set-env-vars TAVILY_API_KEY=$env:TAVILY_API_KEY `
+  --timeout 60 `
   --platform managed

@@ -1,193 +1,233 @@
 "use client";
 
-import { useState } from 'react';
-import { Languages, Send, Loader2, ArrowRightLeft } from 'lucide-react';
-import { chatService } from '@/lib/api';
-import MarkdownRenderer from '@/components/MarkdownRenderer';
-import { PageWrapper } from '@/components/PageWrapper';
+import { useState } from "react";
+import { ArrowRightLeft, Languages as LanguagesIcon, Loader2, Send } from "lucide-react";
+
+import { PageWrapper } from "@/components/PageWrapper";
+import { ExampleList } from "@/components/tools/ExampleList";
+import { OutputPanel } from "@/components/tools/OutputPanel";
+import { ToolHowItWorks } from "@/components/tools/ToolHowItWorks";
+import { ToolWorkspace } from "@/components/tools/ToolWorkspace";
+import type { ToolExample } from "@/data/tool-configs/types";
+import { getToolBySlug } from "@/data/tools";
+import { chatService, getChatErrorMessage } from "@/lib/api";
+import { pick, useTranslation } from "@/lib/i18n";
+import { useThinkingEffort } from "@/lib/preferences";
+
+const LANGUAGES = [
+  "Bahasa Indonesia",
+  "English",
+  "Mandarin",
+  "Arabic",
+  "Spanish",
+  "French",
+  "Japanese",
+  "Korean",
+];
 
 export default function TranslatorPage() {
-  const [text, setText] = useState('');
-  const [sourceLang, setSourceLang] = useState('English');
-  const [targetLang, setTargetLang] = useState('Bahasa Indonesia');
+  const { locale, t } = useTranslation();
+  const { effort } = useThinkingEffort();
+  const tool = getToolBySlug("translator");
+  const [text, setText] = useState("");
+  const [sourceLang, setSourceLang] = useState("English");
+  const [targetLang, setTargetLang] = useState("Bahasa Indonesia");
   const [culturalNotes, setCulturalNotes] = useState(false);
-  const [translation, setTranslation] = useState('');
+  const [translation, setTranslation] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const languagesList = ["Bahasa Indonesia", "English", "Mandarin", "Arabic", "Spanish", "French", "Japanese", "Korean"];
-
-  const handleTranslate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!text || isLoading) return;
-
-    setIsLoading(true);
-    setTranslation('');
-
-    const culturalNote = culturalNotes ? "Sertakan juga catatan budaya atau konteks menarik tentang terjemahan ini." : "";
-    
-    const prompt = `Terjemahkan teks berikut dari ${sourceLang} ke ${targetLang}:
-
-"${text}"
-
-${culturalNote}`;
-
-    try {
-      const response = await chatService.sendMessage({
-        prompt: prompt,
-      }, 'middle');
-      
-      setTranslation(response.response);
-    } catch (error) {
-      console.error(error);
-      setTranslation("Maaf, terjadi kesalahan saat menerjemahkan. Silakan coba lagi.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const examples: ToolExample[] = [
+    {
+      label: { id: "Sapaan pagi (Inggris → Indonesia)", en: "Morning greeting (English → Indonesian)" },
+      values: {
+        text: "Good morning! How are you today?",
+        sourceLang: "English",
+        targetLang: "Bahasa Indonesia",
+        culturalNotes: false,
+      },
+    },
+    {
+      label: { id: "Sapaan pagi (Indonesia → Inggris)", en: "Morning greeting (Indonesian → English)" },
+      values: {
+        text: "Selamat pagi, apa kabar?",
+        sourceLang: "Bahasa Indonesia",
+        targetLang: "English",
+        culturalNotes: true,
+      },
+    },
+  ];
 
   const swapLanguages = () => {
     setSourceLang(targetLang);
     setTargetLang(sourceLang);
   };
 
+  const runTranslate = async () => {
+    if (!text.trim() || isLoading) {
+      if (!text.trim()) setError(t("common.required"));
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    setTranslation("");
+
+    const notesInstruction = culturalNotes
+      ? `After the translation, add brief cultural notes in ${
+          locale === "id" ? "Bahasa Indonesia" : "English"
+        }.`
+      : "Do not add cultural notes; give only the translation.";
+    const prompt =
+      `Translate the following text from ${sourceLang} to ${targetLang}.\n\n` +
+      `"${text.trim()}"\n\n` +
+      `${notesInstruction} Keep the meaning and tone natural.`;
+
+    try {
+      const response = await chatService.sendMessage(
+        {
+          prompt,
+          reasoning_effort: effort,
+          language: locale,
+        },
+        "",
+      );
+      setTranslation(response.response);
+    } catch (err) {
+      setError(getChatErrorMessage(err, locale));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <PageWrapper
       header={{
-        title: "Language Translator",
-        description: "AI Tool",
-        icon: <Languages className="w-6 h-6 text-pink-600" />,
+        title: pick(tool?.title ?? { id: "Penerjemah", en: "Translator" }, locale),
+        icon: <LanguagesIcon className="h-6 w-6" />,
+        accent: tool?.accent,
       }}
     >
-      <div className="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
-        <div className="p-6 border-b bg-pink-50">
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Languages className="w-8 h-8 text-pink-600" />
-            Language Translator
-          </h1>
-          <p className="text-gray-600 mt-2">Terjemahkan bahasa dan pelajari konteks budayanya.</p>
-        </div>
-
-        <div className="p-6 space-y-6">
-          {/* Language Controls */}
-          <div className="flex flex-col md:flex-row items-center gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
-            <div className="flex-1 w-full">
-              <label className="block text-xs font-medium text-gray-500 mb-1 uppercase">Dari</label>
-              <select
-                value={sourceLang}
-                onChange={(e) => setSourceLang(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md focus:ring-2 focus:ring-pink-500 focus:border-transparent"
+      <ToolWorkspace
+        accent={tool?.accent}
+        input={
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runTranslate();
+            }}
+            className="space-y-5"
+          >
+            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+              <div className="space-y-1.5">
+                <label htmlFor="translator-from" className="block text-sm font-medium text-foreground">
+                  {t("translator.from")}
+                </label>
+                <select
+                  id="translator-from"
+                  value={sourceLang}
+                  onChange={(event) => setSourceLang(event.target.value)}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {lang}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={swapLanguages}
+                aria-label={t("translator.swap")}
+                title={t("translator.swap")}
+                className="mb-0.5 rounded-lg border border-border bg-background p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                {languagesList.map(l => <option key={l} value={l}>{l}</option>)}
-              </select>
+                <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <div className="space-y-1.5">
+                <label htmlFor="translator-to" className="block text-sm font-medium text-foreground">
+                  {t("translator.to")}
+                </label>
+                <select
+                  id="translator-to"
+                  value={targetLang}
+                  onChange={(event) => setTargetLang(event.target.value)}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {lang}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <button 
-              onClick={swapLanguages}
-              className="p-2 rounded-full hover:bg-gray-200 text-gray-500 transition-colors"
-              title="Tukar Bahasa"
+            <div className="space-y-1.5">
+              <label htmlFor="translator-text" className="block text-sm font-medium text-foreground">
+                {t("translator.from")} — {sourceLang}
+              </label>
+              <textarea
+                id="translator-text"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder={t("translator.inputPlaceholder")}
+                rows={8}
+                className="w-full resize-y rounded-xl border border-border bg-background p-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={culturalNotes}
+                onChange={(event) => setCulturalNotes(event.target.checked)}
+                className="h-4 w-4 rounded border-border accent-[var(--tool-accent,var(--primary))]"
+              />
+              {t("translator.culturalNotes")}
+            </label>
+
+            <button
+              type="submit"
+              disabled={isLoading || !text.trim()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ backgroundColor: tool?.accent ?? "#db2777" }}
             >
-              <ArrowRightLeft className="w-5 h-5" />
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-4 w-4" aria-hidden="true" />
+              )}
+              {isLoading ? t("translator.loading") : t("translator.submit")}
             </button>
 
-            <div className="flex-1 w-full">
-              <label className="block text-xs font-medium text-gray-500 mb-1 uppercase">Ke</label>
-              <select
-                value={targetLang}
-                onChange={(e) => setTargetLang(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md focus:ring-2 focus:ring-pink-500 focus:border-transparent"
-              >
-                {languagesList.map(l => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Input */}
-            <div className="space-y-4">
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="Masukkan teks yang ingin diterjemahkan..."
-                className="w-full h-64 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent resize-none"
-              />
-              
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="culturalNotes"
-                    checked={culturalNotes}
-                    onChange={(e) => setCulturalNotes(e.target.checked)}
-                    className="h-4 w-4 text-pink-600 focus:ring-pink-500 border-gray-300 rounded"
-                  />
-                  <label htmlFor="culturalNotes" className="ml-2 block text-sm text-gray-900">
-                    Sertakan catatan budaya
-                  </label>
-                </div>
-
-                <button
-                  onClick={handleTranslate}
-                  disabled={isLoading || !text}
-                  className="px-6 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 disabled:opacity-50 transition-colors flex items-center gap-2 font-medium"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Menerjemahkan...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4" />
-                      Terjemahkan
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {/* Examples Section */}
-              <div className="pt-4 border-t border-gray-100">
-                <h3 className="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wider">Contoh</h3>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { t: "Hello, how are you?", s: "English", tg: "Bahasa Indonesia", c: false },
-                    { t: "Selamat pagi, apa kabar?", s: "Bahasa Indonesia", tg: "English", c: true }
-                  ].map((ex, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        setText(ex.t);
-                        setSourceLang(ex.s);
-                        setTargetLang(ex.tg);
-                        setCulturalNotes(ex.c);
-                      }}
-                      className="px-3 py-1.5 rounded-full border border-gray-200 text-xs text-gray-600 hover:bg-pink-50 hover:border-pink-200 hover:text-pink-700 transition-colors"
-                    >
-                      "{ex.t}"
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Output */}
-            <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 h-64 overflow-y-auto relative">
-              <div className="absolute top-4 right-4 text-xs font-medium text-gray-400 uppercase">
-                Hasil Terjemahan
-              </div>
-              {translation ? (
-                <div className="prose prose-pink max-w-none text-gray-800 leading-relaxed mt-4">
-                  <MarkdownRenderer content={translation} />
-                </div>
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-gray-400 text-center">
-                  <Languages className="w-12 h-12 mb-3 opacity-20" />
-                  <p>Hasil terjemahan akan muncul di sini.</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+            <ExampleList
+              examples={examples}
+              locale={locale}
+              onSelect={(values) => {
+                setText(String(values.text ?? ""));
+                setSourceLang(String(values.sourceLang ?? "English"));
+                setTargetLang(String(values.targetLang ?? "Bahasa Indonesia"));
+                setCulturalNotes(Boolean(values.culturalNotes));
+              }}
+            />
+          </form>
+        }
+        output={
+          <OutputPanel
+            title={t("translator.outputTitle")}
+            content={translation}
+            isLoading={isLoading}
+            loadingText={t("translator.loading")}
+            error={error}
+            onRetry={() => void runTranslate()}
+            emptyText={t("translator.empty")}
+            icon={<LanguagesIcon className="h-10 w-10" />}
+          />
+        }
+      />
+      {tool ? <ToolHowItWorks howItWorks={tool.howItWorks} /> : null}
     </PageWrapper>
   );
 }

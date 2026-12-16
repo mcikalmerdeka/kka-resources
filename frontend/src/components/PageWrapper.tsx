@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from 'react';
-import { Menu } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Sidebar } from './Sidebar';
-import { Breadcrumbs } from './Breadcrumbs';
+import { useState } from "react";
+import { Menu } from "lucide-react";
+import { usePathname } from "next/navigation";
+
+import { AiSettingsBar } from "@/components/AiSettingsBar";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { Sidebar } from "@/components/Sidebar";
+import { useTranslation } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 interface PageWrapperProps {
   children: React.ReactNode;
@@ -16,82 +20,95 @@ interface PageWrapperProps {
     description?: string;
     icon?: React.ReactNode;
     color?: string;
+    accent?: string;
   };
 }
 
-export function PageWrapper({ 
-  children, 
-  className, 
+export function PageWrapper({
+  children,
+  className,
   showSidebar = true,
   showBreadcrumbs = true,
-  header
+  header,
 }: PageWrapperProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const hasSidebar = showSidebar;
+  const pathname = usePathname();
+  const { t } = useTranslation();
+  const showSettingsBar = pathname.startsWith("/tools");
 
   return (
-    <div className="min-h-screen bg-gray-50 pt-16 lg:pt-20">
+    <div className="min-h-screen bg-background pt-16 lg:pt-20">
       <div className="flex">
-        {/* Sidebar */}
-        {hasSidebar && (
+        {showSidebar ? (
           <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        )}
+        ) : null}
 
-        {/* Main Content */}
-        <main className={cn(
-          "flex-1 min-w-0",
-          hasSidebar && "lg:ml-0"
-        )}>
-          <div className={cn(
-            "px-4 sm:px-6 lg:px-8 py-6 lg:py-8",
-            className
-          )}>
-            {/* Mobile sidebar toggle */}
-            {hasSidebar && (
+        <div className={cn("min-w-0 flex-1", showSidebar && "lg:ml-0")}>
+          <div className={cn("px-4 py-6 sm:px-6 lg:px-8 lg:py-8", className)}>
+            {showSidebar ? (
               <button
+                type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden mb-4 inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors shadow-sm"
+                className="mb-4 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted lg:hidden"
               >
-                <Menu className="w-4 h-4" />
-                Menu
+                <Menu className="h-4 w-4" aria-hidden="true" />
+                {header?.title ?? t("nav.toggleMenu")}
               </button>
-            )}
+            ) : null}
 
-            {/* Breadcrumbs */}
-            {showBreadcrumbs && (
-              <div className="mb-6">
+            {showBreadcrumbs ? (
+              <div className="mb-5">
                 <Breadcrumbs />
               </div>
-            )}
+            ) : null}
 
-            {/* Page Header */}
-            {header && (
-              <div className={cn(
-                "rounded-2xl shadow-sm border overflow-hidden mb-8",
-                header.color || "bg-white border-gray-200"
-              )}>
-                <div className="px-6 py-8 lg:px-8 lg:py-10">
-                  <div className="flex items-center gap-3 mb-4">
-                    {header.icon && (
-                      <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                        {header.icon}
-                      </div>
-                    )}
-                    <span className="text-sm font-medium text-gray-500 uppercase tracking-wider">
-                      {header.description}
-                    </span>
+            {header ? (
+              <header
+                className="mb-7 overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+                style={
+                  header.accent
+                    ? {
+                        background: `linear-gradient(135deg, ${header.accent}1c, transparent 70%)`,
+                        borderColor: `${header.accent}40`,
+                      }
+                    : undefined
+                }
+              >
+                <div className="flex flex-wrap items-center gap-4 px-6 py-6 lg:px-8 lg:py-7">
+                  {header.icon ? (
+                    <div
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+                      style={
+                        header.accent
+                          ? {
+                              backgroundColor: `${header.accent}22`,
+                              color: header.accent,
+                            }
+                          : undefined
+                      }
+                    >
+                      {header.icon}
+                    </div>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    {header.description ? (
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {header.description}
+                      </p>
+                    ) : null}
+                    <h1 className="font-display text-3xl font-bold leading-tight text-foreground lg:text-4xl">
+                      {header.title}
+                    </h1>
                   </div>
-                  <h1 className="text-3xl lg:text-4xl font-bold text-gray-900">
-                    {header.title}
-                  </h1>
                 </div>
-              </div>
-            )}
+              </header>
+            ) : null}
 
-            {/* Content */}
+            {showSettingsBar ? <AiSettingsBar /> : null}
+
             {children}
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

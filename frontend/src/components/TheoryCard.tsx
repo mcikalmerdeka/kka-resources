@@ -1,31 +1,54 @@
-import Link from 'next/link';
-import { ArrowRight, BookOpen } from 'lucide-react';
-import { cn } from '@/lib/utils';
+"use client";
 
-interface TheoryCardProps {
-  title: string;
-  description: string;
-  href: string;
-  icon?: React.ReactNode;
-  color?: string;
-}
+import Link from "next/link";
+import { ArrowRight, Clock } from "lucide-react";
 
-export function TheoryCard({ title, description, href, icon, color = "bg-indigo-500" }: TheoryCardProps) {
+import type { TheoryMeta } from "@/data/theories";
+import { pick, useTranslation, type TranslationKey } from "@/lib/i18n";
+
+export function TheoryCard({ theory }: { theory: TheoryMeta }) {
+  const { locale, t } = useTranslation();
+  const Icon = theory.icon;
+  const categoryKey = `theoryCategory.${theory.category}` as TranslationKey;
+
   return (
-    <Link href={href} className="group block p-6 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 hover:border-indigo-200">
-      <div className="flex items-start justify-between mb-4">
-        <div className={cn("p-3 rounded-lg text-white", color)}>
-          {icon || <BookOpen className="w-6 h-6" />}
+    <Link
+      href={theory.href}
+      className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div
+          className="flex h-11 w-11 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
+          style={{ backgroundColor: `${theory.accent}1f`, color: theory.accent }}
+        >
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
+        <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+          {t("common.phaseBadge", { phase: theory.phaseLabel })}
+        </span>
       </div>
-      <h3 className="text-lg font-semibold text-gray-900 mb-2 group-hover:text-indigo-600 transition-colors">
-        {title}
+
+      <span className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {t(categoryKey)}
+      </span>
+      <h3 className="mb-2 text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
+        {pick(theory.title, locale)}
       </h3>
-      <p className="text-gray-600 text-sm mb-4 line-clamp-2">
-        {description}
+      <p className="mb-4 flex-1 text-sm leading-relaxed text-muted-foreground">
+        {pick(theory.description, locale)}
       </p>
-      <div className="flex items-center text-sm font-medium text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity">
-        Read more <ArrowRight className="ml-1 w-4 h-4" />
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+          {t("theory.readMore")}
+          <ArrowRight
+            className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("common.readingTime", { minutes: theory.readMinutes })}
+        </span>
       </div>
     </Link>
   );

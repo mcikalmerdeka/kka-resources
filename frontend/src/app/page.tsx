@@ -1,161 +1,189 @@
 "use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { LayoutGrid, BookOpen, ExternalLink, ChevronDown } from 'lucide-react';
-import { GlassDonut } from '@/components/GlassDonut';
-import { ToolCard } from '@/components/ToolCard';
-import { TheoryCard } from '@/components/TheoryCard';
-import { tools } from '@/data/tools';
-import { theories } from '@/data/theories';
-import { cn } from '@/lib/utils';
+import { useState } from "react";
+import Link from "next/link";
+import { BookOpen, ChevronDown, ExternalLink, LayoutGrid } from "lucide-react";
+
+import { GlassDonut } from "@/components/GlassDonut";
+import { TheoryCard } from "@/components/TheoryCard";
+import { ToolCard } from "@/components/ToolCard";
+import { theories } from "@/data/theories";
+import { tools } from "@/data/tools";
+import { useTranslation } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+type TabKey = "implementations" | "theory";
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<'implementations' | 'theory'>('implementations');
+  const [activeTab, setActiveTab] = useState<TabKey>("implementations");
+  const { t } = useTranslation();
 
-  useEffect(() => {
-    // Check hash on mount
-    const hash = window.location.hash;
-    if (hash === '#implementations') {
-      setActiveTab('implementations');
-      // Small timeout to ensure DOM is ready
-      setTimeout(() => {
-        const element = document.getElementById('content-section');
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth' });
-        }
-      }, 100);
-    } else if (hash === '#theory') {
-      setActiveTab('theory');
-      setTimeout(() => {
-        const element = document.getElementById('content-section');
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth' });
-        }
-      }, 100);
-    }
-  }, []);
+  const scrollToContent = () => {
+    requestAnimationFrame(() => {
+      document
+        .getElementById("content-section")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const openTab = (tab: TabKey) => {
+    setActiveTab(tab);
+    scrollToContent();
+  };
 
   return (
-    <div className="bg-gray-50">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden min-h-[calc(100vh-5rem)] lg:min-h-[900px]">
+    <div className="bg-background">
+      <section className="relative min-h-[calc(100vh-5rem)] overflow-hidden lg:min-h-[780px]">
         <GlassDonut />
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full min-h-[calc(100vh-5rem)] lg:min-h-[900px] flex items-center">
-          <div className="grid grid-cols-1 lg:grid-cols-2 w-full items-center gap-8 lg:gap-12">
-            {/* Left: Text */}
-            <div className="flex flex-col items-start z-20 space-y-6 pt-20 lg:pt-0">
-               <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-blue-50/80 border border-blue-100 rounded-full backdrop-blur-sm">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500"></span>
+        <div className="relative z-10 mx-auto flex min-h-[calc(100vh-5rem)] max-w-7xl items-center px-4 sm:px-6 lg:min-h-[780px] lg:px-8">
+          <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12">
+            <div className="flex flex-col items-start space-y-6 pb-16 pt-16 lg:pb-0 lg:pt-0">
+              <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 backdrop-blur-sm">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
+                </span>
+                <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                  {t("home.badge")}
+                </span>
+              </div>
+
+              <h1 className="font-display text-5xl font-extrabold leading-[1.05] tracking-tight text-foreground sm:text-6xl md:text-7xl lg:text-8xl">
+                {t("home.heroTitle")}
+                <br />
+                <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent dark:from-blue-400 dark:to-indigo-400">
+                  {t("home.heroAccent")}
+                </span>
+              </h1>
+
+              <p className="max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
+                {t("home.heroSubtitle")}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => openTab("implementations")}
+                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl sm:px-6 sm:py-3"
+                >
+                  <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                  {t("home.ctaTools")}
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openTab("theory")}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm backdrop-blur transition-all hover:bg-card hover:shadow-md sm:px-6 sm:py-3"
+                >
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                  {t("home.ctaTheory")}
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-medium text-muted-foreground">
+                <span className="rounded-full bg-muted px-3 py-1">
+                  {t("home.toolsCount", { count: tools.length })}
+                </span>
+                <span className="rounded-full bg-muted px-3 py-1">
+                  {t("home.theoryCount", { count: theories.length })}
+                </span>
+                <span className="rounded-full bg-muted px-3 py-1">
+                  GPT-6 Luna
+                </span>
+              </div>
+
+              <div className="pt-2">
+                <Link
+                  href="/contributions"
+                  className="group inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+                >
+                  <span className="border-b border-border pb-0.5 transition-colors group-hover:border-primary">
+                    {t("home.contributeCta")}
                   </span>
-                  <span className="text-blue-600 text-xs font-bold tracking-wider uppercase">Indonesian Curriculum • Phase C-F</span>
-               </div>
-
-               <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-extrabold text-slate-900 tracking-tighter leading-[1.1]" style={{ fontFamily: 'var(--font-playfair)' }}>
-                  KKA <br />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">Laboratory.</span>
-               </h1>
-
-               <p className="text-base sm:text-lg text-slate-600 font-normal max-w-md">
-                  Explore the world of Artificial Intelligence with our interactive learning tools.
-               </p>
-
-               {/* Scroll down CTAs */}
-               <div className="flex flex-wrap items-center gap-3 pt-4">
-                <button
-                  onClick={() => {
-                    setActiveTab('implementations');
-                    setTimeout(() => {
-                      document.getElementById('content-section')?.scrollIntoView({ behavior: 'smooth' });
-                    }, 50);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 sm:px-6 sm:py-3 text-sm font-medium transition-all cursor-pointer bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg hover:shadow-xl hover:scale-105"
-                >
-                  <LayoutGrid className="h-4 w-4" />
-                  Explore AI Tools
-                  <ChevronDown className="h-3.5 w-3.5 animate-bounce" />
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveTab('theory');
-                    setTimeout(() => {
-                      document.getElementById('content-section')?.scrollIntoView({ behavior: 'smooth' });
-                    }, 50);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 sm:px-6 sm:py-3 text-sm font-medium transition-all cursor-pointer bg-white/90 backdrop-blur-md border border-white text-slate-700 hover:bg-white shadow-sm hover:shadow-md"
-                >
-                  <BookOpen className="h-4 w-4" />
-                  Learn Theory
-                  <ChevronDown className="h-3.5 w-3.5 animate-bounce" />
-                </button>
-               </div>
-
-               <div className="pt-4">
-                 <Link 
-                   href="/contributions"
-                   className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-600 transition-colors group"
-                 >
-                   <span className="border-b border-slate-300 group-hover:border-blue-600 pb-0.5">Wanna contribute? Click here for guidance!</span>
-                   <ExternalLink className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                 </Link>
-               </div>
+                  <ExternalLink
+                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
             </div>
-            
-            {/* Right: Space for Donut (handled by Three.js positioning) */}
-            <div className="hidden lg:block"></div>
+
+            <div className="hidden lg:block" aria-hidden="true" />
           </div>
         </div>
       </section>
 
-      {/* Content Section */}
-      <div id="content-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
-        {/* Section Header */}
+      <div id="content-section" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-14 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <div className="flex items-center gap-4 mb-4">
+          <div
+            role="tablist"
+            aria-label={t("home.tabAria")}
+            className="mb-3 flex items-center gap-5 border-b border-border"
+          >
             <button
-              onClick={() => setActiveTab('implementations')}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "implementations"}
+              onClick={() => setActiveTab("implementations")}
               className={cn(
-                "text-lg sm:text-xl font-bold transition-colors pb-2 border-b-2",
-                activeTab === 'implementations'
-                  ? "text-slate-900 border-blue-600"
-                  : "text-gray-400 border-transparent hover:text-gray-600"
+                "flex items-center gap-2 border-b-2 pb-2.5 text-lg font-semibold transition-colors sm:text-xl",
+                activeTab === "implementations"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
-              AI Tools
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+              {t("home.toolsTab")}
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                {tools.length}
+              </span>
             </button>
             <button
-              onClick={() => setActiveTab('theory')}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "theory"}
+              onClick={() => setActiveTab("theory")}
               className={cn(
-                "text-lg sm:text-xl font-bold transition-colors pb-2 border-b-2",
-                activeTab === 'theory'
-                  ? "text-slate-900 border-blue-600"
-                  : "text-gray-400 border-transparent hover:text-gray-600"
+                "flex items-center gap-2 border-b-2 pb-2.5 text-lg font-semibold transition-colors sm:text-xl",
+                activeTab === "theory"
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
-              Theory
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              {t("home.theoryTab")}
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                {theories.length}
+              </span>
             </button>
           </div>
-          <p className="text-gray-500 text-sm sm:text-base">
-            {activeTab === 'implementations' 
-              ? "Interactive AI tools designed for Indonesian students Phase C-F. Try them out!"
-              : "Learn the fundamental concepts behind Artificial Intelligence."
-            }
+          <p className="text-sm text-muted-foreground sm:text-base">
+            {activeTab === "implementations"
+              ? t("home.toolsDesc")
+              : t("home.theoryDesc")}
           </p>
         </div>
 
-        {activeTab === 'implementations' ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        {activeTab === "implementations" ? (
+          <div
+            key="implementations"
+            role="tabpanel"
+            className="grid animate-fade-in-up grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          >
             {tools.map((tool) => (
-              <ToolCard key={tool.href} {...tool} />
+              <ToolCard key={tool.slug} tool={tool} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div
+            key="theory"
+            role="tabpanel"
+            className="grid animate-fade-in-up grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          >
             {theories.map((theory) => (
-              <TheoryCard key={theory.href} {...theory} />
+              <TheoryCard key={theory.slug} theory={theory} />
             ))}
           </div>
         )}

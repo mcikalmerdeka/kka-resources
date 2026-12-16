@@ -1,69 +1,62 @@
 "use client";
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Home, ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronRight, Home } from "lucide-react";
 
-const routeLabels: Record<string, string> = {
-  'tools': 'AI Tools',
-  'chatbot': 'Simple Chatbot',
-  'story-generator': 'Story Generator',
-  'code-explainer': 'Code Explainer',
-  'math-tutor': 'Math Tutor',
-  'translator': 'Translator',
-  'quiz-generator': 'Quiz Generator',
-  'animal-guessing': 'Animal Guessing',
-  'data-analysis': 'Data Analysis',
-  'theory': 'Theory',
-  'how-ai-is-trained': 'How AI is Trained',
-  'environmental-concern': 'Environmental Concern',
-  'ai-bias': 'AI Bias & Fairness',
-  'open-vs-closed': 'Open vs Closed Source',
-  'social-media-algorithms': 'Social Media Algorithms',
-  'ai-copyright': 'AI & Copyright',
-  'ai-hallucinations': 'AI Hallucinations',
-  'nvidia-ai-revolution': 'NVIDIA AI Revolution',
-  'contributions': 'Contribute',
-};
+import { getToolBySlug } from "@/data/tools";
+import { getTheoryMeta } from "@/data/theories";
+import { pick, useTranslation } from "@/lib/i18n";
 
 export function Breadcrumbs() {
   const pathname = usePathname();
-  
-  // Don't show breadcrumbs on home page
-  if (pathname === '/') return null;
+  const { locale, t } = useTranslation();
 
-  const segments = pathname.split('/').filter(Boolean);
-  
-  const breadcrumbs = segments.map((segment, index) => {
-    const href = '/' + segments.slice(0, index + 1).join('/');
-    const label = routeLabels[segment] || segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' ');
-    const isLast = index === segments.length - 1;
-    
-    return { href, label, isLast };
-  });
+  if (pathname === "/") return null;
+
+  const segments = pathname.split("/").filter(Boolean);
+
+  const labelFor = (segment: string) => {
+    if (segment === "tools") return t("nav.tools");
+    if (segment === "theory") return t("nav.theory");
+    if (segment === "contributions") return t("nav.contribute");
+    const tool = getToolBySlug(segment);
+    if (tool) return pick(tool.title, locale);
+    const theory = getTheoryMeta(segment);
+    if (theory) return pick(theory.title, locale);
+    return segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, " ");
+  };
+
+  const breadcrumbs = segments.map((segment, index) => ({
+    href: "/" + segments.slice(0, index + 1).join("/"),
+    label: labelFor(segment),
+    isLast: index === segments.length - 1,
+  }));
 
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
-      <Link 
-        href="/" 
-        className="flex items-center gap-1 text-gray-500 hover:text-blue-600 transition-colors"
+    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
+      <Link
+        href="/"
+        className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-primary"
       >
-        <Home className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Home</span>
+        <Home className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">{t("nav.home")}</span>
       </Link>
-      
+
       {breadcrumbs.map((crumb) => (
-        <div key={crumb.href} className="flex items-center gap-2">
-          <ChevronRight className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+        <div key={crumb.href} className="flex min-w-0 items-center gap-1.5">
+          <ChevronRight
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60"
+            aria-hidden="true"
+          />
           {crumb.isLast ? (
-            <span className="text-gray-900 font-medium truncate max-w-[200px] sm:max-w-xs">
+            <span className="max-w-[220px] truncate font-medium text-foreground sm:max-w-xs">
               {crumb.label}
             </span>
           ) : (
             <Link
               href={crumb.href}
-              className="text-gray-500 hover:text-blue-600 transition-colors truncate max-w-[150px] sm:max-w-[200px]"
+              className="max-w-[160px] truncate text-muted-foreground transition-colors hover:text-primary sm:max-w-xs"
             >
               {crumb.label}
             </Link>

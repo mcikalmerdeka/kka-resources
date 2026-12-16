@@ -1,5 +1,5 @@
 
-FROM node:18-alpine AS base
+FROM node:22-alpine AS base
 
 # Install dependencies only when needed
 FROM base AS deps
@@ -14,6 +14,13 @@ RUN npm ci
 # Rebuild the source code only when needed
 FROM base AS builder
 WORKDIR /app
+# BACKEND_URL, NEXT_PUBLIC_API_URL, and NEXT_PUBLIC_API_KEY are baked at build time.
+ARG BACKEND_URL=
+ARG NEXT_PUBLIC_API_URL=
+ARG NEXT_PUBLIC_API_KEY=
+ENV BACKEND_URL=$BACKEND_URL \
+    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_API_KEY=$NEXT_PUBLIC_API_KEY
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 

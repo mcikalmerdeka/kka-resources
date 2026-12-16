@@ -1,36 +1,54 @@
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+"use client";
 
-interface ToolCardProps {
-  title: string;
-  description: string;
-  href: string;
-  icon: React.ReactNode;
-  phase: string;
-  color?: string;
-}
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
-export function ToolCard({ title, description, href, icon, phase, color = "bg-blue-500" }: ToolCardProps) {
+import type { ToolMeta } from "@/data/tools";
+import { pick, useTranslation, type TranslationKey } from "@/lib/i18n";
+
+export function ToolCard({ tool }: { tool: ToolMeta }) {
+  const { locale, t } = useTranslation();
+  const Icon = tool.icon;
+  const categoryKey = `toolCategory.${tool.category}` as TranslationKey;
+
   return (
-    <Link href={href} className="group block p-6 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 hover:border-blue-200">
-      <div className="flex items-start justify-between mb-4">
-        <div className={cn("p-3 rounded-lg text-white", color)}>
-          {icon}
+    <Link
+      href={tool.href}
+      className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+      style={
+        {
+          "--card-accent": tool.accent,
+        } as React.CSSProperties
+      }
+    >
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div
+          className="flex h-11 w-11 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
+          style={{ backgroundColor: `${tool.accent}1f`, color: tool.accent }}
+        >
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
-        <span className="text-xs font-medium px-2.5 py-0.5 rounded bg-gray-100 text-gray-600">
-          Phase {phase}
+        <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+          {t("common.phaseBadge", { phase: tool.phaseLabel })}
         </span>
       </div>
-      <h3 className="text-lg font-semibold text-gray-900 mb-2 group-hover:text-blue-600 transition-colors">
-        {title}
+
+      <span className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {t(categoryKey)}
+      </span>
+      <h3 className="mb-2 text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
+        {pick(tool.title, locale)}
       </h3>
-      <p className="text-gray-600 text-sm mb-4 line-clamp-2">
-        {description}
+      <p className="mb-4 flex-1 text-sm leading-relaxed text-muted-foreground">
+        {pick(tool.description, locale)}
       </p>
-      <div className="flex items-center text-sm font-medium text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
-        Try now <ArrowRight className="ml-1 w-4 h-4" />
-      </div>
+      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+        {t("common.tryNow")}
+        <ArrowRight
+          className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+          aria-hidden="true"
+        />
+      </span>
     </Link>
   );
 }

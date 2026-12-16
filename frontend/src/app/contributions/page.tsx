@@ -1,190 +1,174 @@
 "use client";
 
-import React from "react";
-import {
-  Users,
-  Code,
-  ExternalLink,
-  Github,
-  Lightbulb,
-} from "lucide-react";
+import { Lightbulb } from "lucide-react";
+
 import { PageWrapper } from "@/components/PageWrapper";
+import { useTranslation } from "@/lib/i18n";
+
+const CONTRIBUTION_FORM_URL =
+  "https://docs.google.com/forms/d/e/1FAIpQLSdVNuw-BfmtEdPzyd9BDeTeM5AYDcPKxqVmnFguoJYxB-U3rA/viewform?usp=sharing&ouid=106340406013856519623";
+
+const externalToolClass =
+  "inline-flex items-center rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted";
 
 export default function ContributionsPage() {
+  const { t } = useTranslation();
+
   return (
     <PageWrapper
       header={{
-        title: "Contribute to KKA Laboratory",
-        description: "Get Involved",
-        icon: <Lightbulb className="w-6 h-6 text-yellow-600" />,
+        title: t("contrib.title"),
+        description: t("contrib.subtitle"),
+        icon: <Lightbulb className="h-6 w-6" />,
+        accent: "#eab308",
       }}
       showSidebar={false}
     >
-      <div className="text-center mb-12">
-        <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-          Join us in building the future of AI education. Whether you're a
-          teacher, student, or developer, your contribution matters.
-        </p>
-      </div>
+      <p className="mx-auto mb-10 max-w-2xl text-center text-lg leading-relaxed text-muted-foreground">
+        {t("contrib.intro")}
+      </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* For Teachers/Students */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
-          <div className="p-8">
-            <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mb-6">
-              <Users className="w-6 h-6 text-blue-600" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">
-              For Teachers & Students
-            </h2>
-            <p className="text-gray-600 mb-6">
-              Have an idea for a new AI tool or learning resource? We'd love
-              to hear from you!
-            </p>
-
-            <div className="space-y-6">
-              <div className="flex gap-4">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center font-semibold text-blue-600">
-                  1
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">
-                    Submit your idea
-                  </h3>
-                  <p className="text-sm text-gray-600 mb-2">
-                    Fill out our contribution form to share your concept.
-                  </p>
-                  <a
-                    href="https://docs.google.com/forms/d/e/1FAIpQLSdVNuw-BfmtEdPzyd9BDeTeM5AYDcPKxqVmnFguoJYxB-U3rA/viewform?usp=sharing&ouid=106340406013856519623"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-700"
-                  >
-                    Fill Form <ExternalLink className="w-3 h-3 ml-1" />
-                  </a>
-                </div>
-              </div>
-
-              <div className="flex gap-4">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center font-semibold text-blue-600">
-                  2
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">
-                    Test your idea
-                  </h3>
-                  <p className="text-sm text-gray-600 mb-3">
-                    Prototype your idea using these tools:
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href="https://www.canva.com/ai/code"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-                    >
-                      Canva AI Code <ExternalLink className="w-3 h-3 ml-1" />
-                    </a>
-                    <a
-                      href="https://aistudio.google.com/app/prompts/new_chat?model=gemini-3-pro-preview"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-                    >
-                      Gemini 3.0 Pro <ExternalLink className="w-3 h-3 ml-1" />
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
+            <Lightbulb className="h-6 w-6" aria-hidden="true" />
           </div>
-        </div>
+          <h2 className="mb-3 text-2xl font-bold text-foreground">
+            {t("contrib.card1Title")}
+          </h2>
+          <p className="mb-6 text-muted-foreground">{t("contrib.card1Desc")}</p>
 
-        {/* For Developers */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
-          <div className="p-8">
-            <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center mb-6">
-              <Code className="w-6 h-6 text-purple-600" />
+          <div className="space-y-6">
+            <div className="flex gap-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                1
+              </span>
+              <div>
+                <h3 className="mb-1 font-semibold text-foreground">
+                  {t("contrib.step1Title")}
+                </h3>
+                <p className="mb-2 text-sm text-muted-foreground">
+                  {t("contrib.step1Desc")}
+                </p>
+                <a
+                  href={CONTRIBUTION_FORM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-semibold text-primary hover:underline"
+                >
+                  {t("contrib.fillForm")} ↗
+                </a>
+              </div>
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">
-              For Developers
-            </h2>
-            <p className="text-gray-600 mb-6">
-              Ready to code? Help us build and improve the platform directly.
-            </p>
 
-            <div className="space-y-6">
-              <div className="flex gap-4">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center font-semibold text-purple-600">
-                  1
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">
-                    Clone the repository
-                  </h3>
-                  <div className="bg-gray-900 rounded-lg p-3 mt-2 group relative">
-                    <code className="text-xs text-gray-300 font-mono break-all">
-                      git clone https://github.com/mcikalmerdeka/kka-resources
-                    </code>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex gap-4">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center font-semibold text-purple-600">
-                  2
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">
-                    Choose your contribution
-                  </h3>
-                  <p className="text-sm text-gray-600">
-                    Decide if you want to work on{" "}
-                    <span className="font-medium text-gray-900">
-                      AI Tools
-                    </span>{" "}
-                    or{" "}
-                    <span className="font-medium text-gray-900">
-                      AI Basic Theory
-                    </span>
-                    .
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-4">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center font-semibold text-purple-600">
-                  3
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">
-                    Implement & PR
-                  </h3>
-                  <p className="text-sm text-gray-600 mb-2">
-                    Add your changes in{" "}
-                    <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">
-                      frontend/src/app/
-                    </code>{" "}
-                    and submit a Pull Request.
-                  </p>
+            <div className="flex gap-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                2
+              </span>
+              <div>
+                <h3 className="mb-1 font-semibold text-foreground">
+                  {t("contrib.step2Title")}
+                </h3>
+                <p className="mb-3 text-sm text-muted-foreground">
+                  {t("contrib.step2Desc")}
+                </p>
+                <div className="flex flex-wrap gap-2">
                   <a
-                    href="https://github.com/mcikalmerdeka/kka-resources"
+                    href="https://www.canva.com/ai/code"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center text-sm font-medium text-purple-600 hover:text-purple-700"
+                    className={externalToolClass}
                   >
-                    <Github className="w-4 h-4 mr-1" />
-                    View Repository
+                    {t("contrib.canvaLabel")} ↗
+                  </a>
+                  <a
+                    href="https://aistudio.google.com/app/prompts/new_chat?model=gemini-3-pro-preview"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={externalToolClass}
+                  >
+                    {t("contrib.geminiLabel")} ↗
                   </a>
                 </div>
               </div>
             </div>
-            
-            <p className="text-sm text-gray-500 mt-6 pt-4 border-t border-gray-100">
-              or you can contribute idea description in the <a href="https://github.com/mcikalmerdeka/kka-resources/issues" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:text-purple-700 font-medium">issue section</a> of the repo
-            </p>
           </div>
-        </div>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400">
+            <Lightbulb className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="mb-3 text-2xl font-bold text-foreground">
+            {t("contrib.card2Title")}
+          </h2>
+          <p className="mb-6 text-muted-foreground">{t("contrib.card2Desc")}</p>
+
+          <div className="space-y-6">
+            <div className="flex gap-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-sm font-semibold text-purple-600 dark:text-purple-300">
+                1
+              </span>
+              <div>
+                <h3 className="mb-1.5 font-semibold text-foreground">
+                  {t("contrib.devStep1Title")}
+                </h3>
+                <code className="block break-all rounded-lg bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200">
+                  git clone https://github.com/mcikalmerdeka/kka-resources
+                </code>
+              </div>
+            </div>
+
+            <div className="flex gap-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-sm font-semibold text-purple-600 dark:text-purple-300">
+                2
+              </span>
+              <div>
+                <h3 className="mb-1 font-semibold text-foreground">
+                  {t("contrib.devStep2Title")}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {t("contrib.devStep2Desc")}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-sm font-semibold text-purple-600 dark:text-purple-300">
+                3
+              </span>
+              <div>
+                <h3 className="mb-1 font-semibold text-foreground">
+                  {t("contrib.devStep3Title")}
+                </h3>
+                <p className="mb-2 text-sm text-muted-foreground">
+                  {t("contrib.devStep3Desc")}
+                </p>
+                <a
+                  href="https://github.com/mcikalmerdeka/kka-resources"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-semibold text-purple-600 hover:underline dark:text-purple-300"
+                >
+                  {t("contrib.viewRepo")} ↗
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-6 border-t border-border pt-4 text-sm text-muted-foreground">
+            {t("contrib.issuePrefix")}{" "}
+            <a
+              href="https://github.com/mcikalmerdeka/kka-resources/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-purple-600 hover:underline dark:text-purple-300"
+            >
+              {t("contrib.issueLink")}
+            </a>{" "}
+            {t("contrib.issueSuffix")}
+          </p>
+        </section>
       </div>
     </PageWrapper>
   );

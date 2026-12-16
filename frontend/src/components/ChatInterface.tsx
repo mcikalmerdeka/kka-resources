@@ -1,154 +1,374 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { chatService, type ChatMessage } from '@/lib/api';
-import MarkdownRenderer from './MarkdownRenderer';
+import { useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Bot,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Search,
+  Send,
+  User,
+} from "lucide-react";
+
+import MarkdownRenderer from "@/components/MarkdownRenderer";
+import {
+  chatService,
+  getChatErrorMessage,
+  type ChatEndpoint,
+  type ChatMessage,
+  type HistoryMessage,
+} from "@/lib/api";
+import { useTranslation } from "@/lib/i18n";
+import { useThinkingEffort } from "@/lib/preferences";
+import { cn } from "@/lib/utils";
 
 interface ChatInterfaceProps {
   title: string;
   description: string;
-  endpoint?: 'elementary' | 'middle' | 'highschool';
+  endpoint?: ChatEndpoint;
   initialMessage?: string;
-  useSearch?: boolean;
+  systemMessage?: string;
+  useSearchDefault?: boolean;
+  allowSearchToggle?: boolean;
+  suggestions?: string[];
 }
 
-export function ChatInterface({ title, description, endpoint = 'elementary', initialMessage, useSearch = false }: ChatInterfaceProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState('');
+type UIMessage = ChatMessage & {
+  kind?: "intro";
+  status?: "sent" | "failed";
+};
+
+export function ChatInterface({
+  title,
+  description,
+  endpoint = "elementary",
+  initialMessage,
+  systemMessage,
+  useSearchDefault = false,
+  allowSearchToggle = true,
+  suggestions = [],
+}: ChatInterfaceProps) {
+  const { locale, t } = useTranslation();
+  const { effort } = useThinkingEffort();
+  const [messages, setMessages] = useState<UIMessage[]>(() =>
+    initialMessage
+      ? [{ role: "assistant", content: initialMessage, kind: "intro" }]
+      : []
+  );
+  const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [searchEnabled, setSearchEnabled] = useState(useSearchDefault);
+  const [error, setError] = useState<string | null>(null);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (initialMessage && messages.length === 0) {
-      setMessages([{ role: 'assistant', content: initialMessage }]);
-    }
-  }, [initialMessage, messages.length]);
-
-  const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isLoading]);
+
+  const resizeTextarea = () => {
+    const element = textareaRef.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${Math.min(element.scrollHeight, 128)}px`;
   };
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+  const resetConversation = () => {
+    if (isLoading) return;
+    setMessages(
+      initialMessage
+        ? [{ role: "assistant", content: initialMessage, kind: "intro" }]
+        : []
+    );
+    setError(null);
+    setLastFailedPrompt(null);
+    setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
+  const sendPrompt = async (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || isLoading) return;
 
-    const userMessage = input.trim();
-    setInput('');
-    
-    const newMessages: ChatMessage[] = [
-      ...messages,
-      { role: 'user', content: userMessage }
-    ];
-    setMessages(newMessages);
+    const baseMessages = messages.filter((message) => message.status !== "failed");
+    const history: HistoryMessage[] = baseMessages
+      .filter(
+        (message) =>
+          message.kind !== "intro" &&
+          (message.role === "user" || message.role === "assistant")
+      )
+      .map((message) => ({
+        role: message.role as "user" | "assistant",
+        content: message.content,
+      }));
+
+    setMessages([...baseMessages, { role: "user", content: text, status: "sent" }]);
+    setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+    setError(null);
+    setLastFailedPrompt(null);
     setIsLoading(true);
 
     try {
-      // Convert messages to history format (excluding the last user message which is sent as prompt)
-      const history = newMessages.slice(0, -1);
-      
-      const response = await chatService.sendMessage({
-        prompt: userMessage,
-        history: history.length > 0 ? history : undefined,
-        use_search: useSearch
-      }, endpoint);
-
-      setMessages([
-        ...newMessages,
-        { role: 'assistant', content: response.response }
+      const response = await chatService.sendMessage(
+        {
+          prompt: text,
+          history: history.length > 0 ? history : undefined,
+          reasoning_effort: effort,
+          language: locale,
+          use_search: searchEnabled,
+          system_message: systemMessage,
+        },
+        endpoint
+      );
+      setMessages((previous) => [
+        ...previous,
+        { role: "assistant", content: response.response },
       ]);
-    } catch (error) {
-      console.error('Error sending message:', error);
-      setMessages([
-        ...newMessages,
-        { role: 'system', content: 'Sorry, I encountered an error. Please try again.' }
-      ]);
+    } catch (err) {
+      setError(getChatErrorMessage(err, locale));
+      setLastFailedPrompt(text);
+      setMessages((previous) => {
+        const next = [...previous];
+        for (let index = next.length - 1; index >= 0; index -= 1) {
+          if (next[index].role === "user" && next[index].status !== "failed") {
+            next[index] = { ...next[index], status: "failed" };
+            break;
+          }
+        }
+        return next;
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!input.trim()) {
+      setError(t("chat.emptyInput"));
+      return;
+    }
+    void sendPrompt(input);
+  };
+
+  const handleRetry = () => {
+    if (!lastFailedPrompt || isLoading) return;
+    void sendPrompt(lastFailedPrompt);
+  };
+
+  const showSuggestions = suggestions.length > 0 && messages.length <= 1;
+
   return (
-    <div className="flex flex-col h-[calc(100vh-16rem)] lg:h-[calc(100vh-20rem)] max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
-      {/* Header */}
-      <div className="p-4 border-b bg-gray-50">
-        <h1 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-          <Bot className="w-6 h-6 text-blue-600" />
-          {title}
-        </h1>
-        <p className="text-sm text-gray-600 mt-1">{description}</p>
+    <div className="mx-auto flex h-[calc(100vh-18rem)] min-h-[520px] max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Bot className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold text-foreground">
+              {title}
+            </h2>
+            <p className="truncate text-xs text-muted-foreground">{description}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {allowSearchToggle ? (
+            <label
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              title={t("chat.searchHint")}
+            >
+              <input
+                type="checkbox"
+                checked={searchEnabled}
+                onChange={(event) => setSearchEnabled(event.target.checked)}
+                className="h-3.5 w-3.5 rounded border-border accent-primary"
+              />
+              <Search className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              {t("chat.searchToggle")}
+            </label>
+          ) : null}
+          <button
+            type="button"
+            onClick={resetConversation}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("chat.newChat")}
+          </button>
+        </div>
       </div>
 
-      {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50">
-        {messages.map((msg, idx) => (
+      {allowSearchToggle ? (
+        <p className="border-b border-border px-4 py-2 text-[11px] text-muted-foreground sm:px-5">
+          {t("chat.searchHint")}
+        </p>
+      ) : null}
+
+      <div
+        className="flex-1 space-y-4 overflow-y-auto bg-background/60 p-4 sm:p-5"
+        aria-live="polite"
+        aria-label={t("chat.introBadge")}
+      >
+        {messages.length === 0 ? (
+          <div className="flex h-full min-h-48 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+            <Bot className="h-10 w-10 opacity-30" aria-hidden="true" />
+            <p className="max-w-md text-sm">{description}</p>
+          </div>
+        ) : null}
+
+        {messages.map((message, index) => (
           <div
-            key={idx}
+            key={`${index}-${message.role}`}
             className={cn(
-              "flex gap-3 max-w-[80%]",
-              msg.role === 'user' ? "ml-auto flex-row-reverse" : "mr-auto"
+              "flex max-w-[88%] gap-2.5 sm:max-w-[80%]",
+              message.role === "user" ? "ml-auto flex-row-reverse" : "mr-auto"
             )}
           >
-            <div className={cn(
-              "w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0",
-              msg.role === 'user' ? "bg-blue-600 text-white" : "bg-green-600 text-white",
-              msg.role === 'system' && "bg-red-500"
-            )}>
-              {msg.role === 'user' ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
-            </div>
-            <div className={cn(
-              "p-3 rounded-lg text-sm leading-relaxed",
-              msg.role === 'user' ? "bg-blue-600 text-white rounded-tr-none" : "bg-white border border-gray-200 text-gray-800 rounded-tl-none shadow-sm",
-              msg.role === 'system' && "bg-red-50 text-red-600 border-red-200"
-            )}>
-              {msg.role === 'assistant' ? (
-                <MarkdownRenderer content={msg.content} />
+            <div
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-primary-foreground",
+                message.role === "user" ? "bg-primary" : "bg-emerald-600"
+              )}
+              aria-hidden="true"
+            >
+              {message.role === "user" ? (
+                <User className="h-4 w-4" />
               ) : (
-                msg.content
+                <Bot className="h-4 w-4" />
+              )}
+            </div>
+            <div
+              className={cn(
+                "rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm",
+                message.role === "user"
+                  ? "rounded-tr-sm bg-primary text-primary-foreground"
+                  : "rounded-tl-sm border border-border bg-card text-foreground",
+                message.status === "failed" &&
+                  "border-destructive/40 bg-destructive/10 text-destructive"
+              )}
+            >
+              {message.role === "assistant" ? (
+                <MarkdownRenderer content={message.content} />
+              ) : (
+                <span className="whitespace-pre-wrap">{message.content}</span>
               )}
             </div>
           </div>
         ))}
-        {isLoading && (
-          <div className="flex gap-3 mr-auto max-w-[80%]">
-             <div className="w-8 h-8 rounded-full bg-green-600 text-white flex items-center justify-center flex-shrink-0">
-              <Bot className="w-5 h-5" />
+
+        {isLoading ? (
+          <div className="mr-auto flex max-w-[80%] gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-primary-foreground">
+              <Bot className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div className="bg-white border border-gray-200 p-3 rounded-lg rounded-tl-none shadow-sm flex items-center">
-              <Loader2 className="w-4 h-4 animate-spin text-gray-500" />
-              <span className="ml-2 text-sm text-gray-500">Thinking...</span>
+            <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-2.5 text-sm text-muted-foreground shadow-sm">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              {t("chat.thinking")}
             </div>
           </div>
-        )}
+        ) : null}
+
+        {showSuggestions ? (
+          <div className="space-y-2 pt-2">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              {t("chat.suggestions")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => {
+                    setInput(suggestion);
+                    requestAnimationFrame(() => {
+                      resizeTextarea();
+                      textareaRef.current?.focus();
+                    });
+                  }}
+                  className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Area */}
-      <div className="p-4 bg-white border-t">
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Type your message..."
-            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            disabled={isLoading}
-          />
-          <button
-            type="submit"
-            disabled={isLoading || !input.trim()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-          >
-            <Send className="w-4 h-4" />
-            Send
-          </button>
-        </form>
-      </div>
+      {error ? (
+        <div
+          role="alert"
+          className="flex flex-col gap-2 border-t border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+          <span className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </span>
+          {lastFailedPrompt ? (
+            <button
+              type="button"
+              onClick={handleRetry}
+              disabled={isLoading}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-background px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("chat.retry")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <form
+        onSubmit={handleSubmit}
+        className="flex items-end gap-2 border-t border-border bg-card p-3 sm:p-4"
+      >
+        <label htmlFor="chat-input" className="sr-only">
+          {t("chat.placeholder")}
+        </label>
+        <textarea
+          id="chat-input"
+          ref={textareaRef}
+          value={input}
+          onChange={(event) => {
+            setInput(event.target.value);
+            const element = event.currentTarget;
+            element.style.height = "auto";
+            element.style.height = `${Math.min(element.scrollHeight, 128)}px`;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              if (input.trim() && !isLoading) {
+                void sendPrompt(input);
+              }
+            }
+          }}
+          placeholder={t("chat.placeholder")}
+          rows={1}
+          disabled={isLoading}
+          className="max-h-32 min-h-11 flex-1 resize-none overflow-y-auto rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+        />
+        <button
+          type="submit"
+          disabled={isLoading || !input.trim()}
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Send className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span className="hidden sm:inline">{t("chat.send")}</span>
+        </button>
+      </form>
     </div>
   );
 }

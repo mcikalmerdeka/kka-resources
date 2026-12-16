@@ -1,39 +1,44 @@
-'use client';
+"use client";
 
-import React, { useState, useRef } from 'react';
-import { chatService } from '@/lib/api';
-import { Upload, FileText, BarChart2, Loader2, Info } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { useRef, useState } from "react";
+import { BarChart2, FileText, Info, Loader2, Upload } from "lucide-react";
+import * as XLSX from "xlsx";
 import {
-  BarChart,
   Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  PieChart,
-  Pie,
-  Cell,
-} from 'recharts';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { PageWrapper } from '@/components/PageWrapper';
+} from "recharts";
 
-// --- Types ---
-interface AnalysisResult {
-  analysis: string;
-  graphData?: any[];
-  graphType?: 'bar' | 'line' | 'pie';
-  graphTitle?: string;
-  dataKeys?: string[];
-}
+import { PageWrapper } from "@/components/PageWrapper";
+import MarkdownRenderer from "@/components/MarkdownRenderer";
+import { ToolHowItWorks } from "@/components/tools/ToolHowItWorks";
+import { getToolBySlug } from "@/data/tools";
+import { chatService, getChatErrorMessage } from "@/lib/api";
+import {
+  parseAnalysisResponse,
+  type AnalysisResult,
+  type ParsedGraph,
+} from "@/lib/data-analysis";
+import { pick, useTranslation } from "@/lib/i18n";
+import { useThinkingEffort } from "@/lib/preferences";
 
-// --- Constants ---
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
+const CHART_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+];
 
 const EXAMPLE_STUDENT_DATA = `Nama,Matematika,Fisika,Kimia,Biologi
 Budi,85,78,90,88
@@ -49,169 +54,146 @@ Maret,150,110
 April,140,105
 Mei,160,120`;
 
-// --- Component ---
 export default function DataAnalysisPage() {
-  const [inputText, setInputText] = useState('');
-  const [context, setContext] = useState('');
+  const { locale, t } = useTranslation();
+  const { effort } = useThinkingEffort();
+  const tool = getToolBySlug("data-analysis");
+  const [inputText, setInputText] = useState("");
+  const [context, setContext] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (!file) return;
+    setError(null);
 
     try {
-      if (file.name.endsWith('.txt') || file.name.endsWith('.csv')) {
-        const text = await file.text();
-        setInputText(text);
-      } else if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+      const lowerName = file.name.toLowerCase();
+      if (lowerName.endsWith(".txt") || lowerName.endsWith(".csv")) {
+        setInputText(await file.text());
+      } else if (lowerName.endsWith(".xlsx") || lowerName.endsWith(".xls")) {
         const data = await file.arrayBuffer();
         const workbook = XLSX.read(data);
         const sheetName = workbook.SheetNames[0];
         const sheet = workbook.Sheets[sheetName];
-        const csv = XLSX.utils.sheet_to_csv(sheet);
-        setInputText(csv);
+        setInputText(XLSX.utils.sheet_to_csv(sheet));
       } else {
-        setError('Unsupported file format. Please upload .txt, .csv, .xlsx, or .xls');
+        setError(t("data.unsupportedFile"));
       }
-    } catch (err) {
-      console.error('Error reading file:', err);
-      setError('Failed to read file.');
+    } catch {
+      setError(t("data.readError"));
+    } finally {
+      event.target.value = "";
     }
   };
 
-  const handleAnalyze = async () => {
+  const analyze = async () => {
     if (!inputText.trim()) {
-      setError('Please enter data or upload a file.');
+      setError(t("data.inputRequired"));
       return;
     }
+    if (isLoading) return;
 
     setIsLoading(true);
     setError(null);
     setResult(null);
 
+    const responseLanguage = locale === "id" ? "Bahasa Indonesia" : "English";
+    const systemPrompt =
+      "You are a Data Analysis Assistant for high school students. " +
+      "Analyze the provided data and generate insights. Your response MUST contain a JSON code block " +
+      "followed by a detailed explanation in Markdown. Use this JSON format:\n" +
+      '```json\n{"graphType":"bar"|"line"|"pie","graphTitle":"Title","dataKeys":["key1","key2"],' +
+      '"data":[{"name":"Category1","key1":10,"key2":20}]}\n```\n' +
+      "Every data row must include a 'name' field for the category axis and numeric values for each dataKey. " +
+      `Write the explanation in ${responseLanguage}. Be accurate; if the data is too small or ambiguous, say so.`;
+
+    const userPrompt =
+      `Data:\n${inputText.trim()}\n\nContext:\n${context.trim() || "(none)"}\n\n` +
+      "Analyze this data, provide a JSON graph specification for the most useful visualization, " +
+      "and explain the key insights in Markdown. Choose a chart type that fits the data.";
+
     try {
-      const systemPrompt = `
-You are a Data Analysis Assistant for high school students.
-Your goal is to analyze the provided data and generate insights.
-You MUST return the response in a specific JSON format embedded within a code block, followed by a detailed explanation in Markdown.
-
-FORMAT:
-\`\`\`json
-{
-  "graphType": "bar" | "line" | "pie",
-  "graphTitle": "Title of the Graph",
-  "dataKeys": ["key1", "key2"],
-  "data": [
-    { "name": "Category1", "key1": 10, "key2": 20 },
-    { "name": "Category2", "key1": 15, "key2": 25 }
-  ]
-}
-\`\`\`
-
-Analysis in Markdown...
-`;
-
-      const userPrompt = `
-Data:
-${inputText}
-
-Context:
-${context}
-
-Please analyze this data. Provide a JSON for the graph and a text analysis.
-For the JSON data, ensure the "name" field is used for the X-axis category.
-`;
-
-      const response = await chatService.sendMessage({
-        prompt: userPrompt,
-        system_message: systemPrompt,
-      }, 'highschool');
-
-      const content = response.response;
-      
-      const jsonMatch = content.match(/```json\n([\s\S]*?)\n```/);
-      let graphData = null;
-      let analysisText = content;
-
-      if (jsonMatch) {
-        try {
-          const jsonStr = jsonMatch[1];
-          const parsed = JSON.parse(jsonStr);
-          graphData = parsed;
-          analysisText = content.replace(jsonMatch[0], '').trim();
-        } catch (e) {
-          console.error('Failed to parse JSON from AI response', e);
-        }
-      }
-
-      setResult({
-        analysis: analysisText,
-        graphData: graphData?.data,
-        graphType: graphData?.graphType || 'bar',
-        graphTitle: graphData?.graphTitle,
-        dataKeys: graphData?.dataKeys || [],
-      });
-
+      const response = await chatService.sendMessage(
+        {
+          prompt: userPrompt,
+          system_message: systemPrompt,
+          reasoning_effort: effort,
+          language: locale,
+        },
+        "highschool"
+      );
+      setResult(parseAnalysisResponse(response.response));
     } catch (err) {
-      console.error('Analysis failed:', err);
-      setError('Analysis failed. Please try again.');
+      setError(getChatErrorMessage(err, locale));
     } finally {
       setIsLoading(false);
     }
   };
 
-  const renderGraph = () => {
-    if (!result?.graphData) return null;
-
-    const CommonProps = {
-      data: result.graphData,
-      margin: { top: 20, right: 30, left: 20, bottom: 5 },
+  const renderGraph = (graph: ParsedGraph) => {
+    const common = {
+      data: graph.data,
+      margin: { top: 20, right: 24, left: 4, bottom: 5 },
+    };
+    const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
+    const tooltipStyle = {
+      backgroundColor: "var(--card)",
+      border: "1px solid var(--border)",
+      borderRadius: "0.75rem",
+      color: "var(--card-foreground)",
     };
 
-    if (result.graphType === 'pie') {
+    if (graph.graphType === "pie") {
+      const valueKey = graph.dataKeys[0] ?? "value";
       return (
-        <ResponsiveContainer width="100%" height={400}>
+        <ResponsiveContainer width="100%" height={360}>
           <PieChart>
             <Pie
-              data={result.graphData}
+              data={graph.data}
               cx="50%"
               cy="50%"
               labelLine={false}
-              label={({ name, percent }) => `${name}: ${(percent ? percent * 100 : 0).toFixed(0)}%`}
-              outerRadius={150}
-              fill="#8884d8"
-              dataKey={result.dataKeys?.[0] || 'value'}
+              label={({ name, percent }: { name?: string; percent?: number }) =>
+                `${name ?? ""}: ${((percent ?? 0) * 100).toFixed(0)}%`
+              }
+              outerRadius={130}
+              fill="var(--chart-1)"
+              dataKey={valueKey}
             >
-              {result.graphData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+              {graph.data.map((entry, index) => (
+                <Cell
+                  key={`cell-${index}`}
+                  fill={CHART_COLORS[index % CHART_COLORS.length]}
+                />
               ))}
             </Pie>
-            <Tooltip />
+            <Tooltip contentStyle={tooltipStyle} />
             <Legend />
           </PieChart>
         </ResponsiveContainer>
       );
     }
 
-    if (result.graphType === 'line') {
+    if (graph.graphType === "line") {
       return (
-        <ResponsiveContainer width="100%" height={400}>
-          <LineChart {...CommonProps}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" />
-            <YAxis />
-            <Tooltip />
+        <ResponsiveContainer width="100%" height={360}>
+          <LineChart {...common}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+            <XAxis dataKey="name" tick={axisTick} stroke="var(--border)" />
+            <YAxis tick={axisTick} stroke="var(--border)" />
+            <Tooltip contentStyle={tooltipStyle} />
             <Legend />
-            {result.dataKeys?.map((key, index) => (
+            {graph.dataKeys.map((key, index) => (
               <Line
                 key={key}
                 type="monotone"
                 dataKey={key}
-                stroke={COLORS[index % COLORS.length]}
-                activeDot={{ r: 8 }}
+                stroke={CHART_COLORS[index % CHART_COLORS.length]}
+                activeDot={{ r: 6 }}
               />
             ))}
           </LineChart>
@@ -220,15 +202,20 @@ For the JSON data, ensure the "name" field is used for the X-axis category.
     }
 
     return (
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart {...CommonProps}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="name" />
-          <YAxis />
-          <Tooltip />
+      <ResponsiveContainer width="100%" height={360}>
+        <BarChart {...common}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+          <XAxis dataKey="name" tick={axisTick} stroke="var(--border)" />
+          <YAxis tick={axisTick} stroke="var(--border)" />
+          <Tooltip contentStyle={tooltipStyle} />
           <Legend />
-          {result.dataKeys?.map((key, index) => (
-            <Bar key={key} dataKey={key} fill={COLORS[index % COLORS.length]} />
+          {graph.dataKeys.map((key, index) => (
+            <Bar
+              key={key}
+              dataKey={key}
+              fill={CHART_COLORS[index % CHART_COLORS.length]}
+              radius={[6, 6, 0, 0]}
+            />
           ))}
         </BarChart>
       </ResponsiveContainer>
@@ -238,152 +225,161 @@ For the JSON data, ensure the "name" field is used for the X-axis category.
   return (
     <PageWrapper
       header={{
-        title: "Simple Data Analysis",
-        description: "AI Tool",
-        icon: <BarChart2 className="w-6 h-6 text-cyan-600" />,
+        title: pick(tool?.title ?? { id: "Analisis Data", en: "Data Analysis" }, locale),
+        icon: <BarChart2 className="h-6 w-6" />,
+        accent: tool?.accent,
       }}
     >
-      <div className="space-y-8">
-        {/* Description */}
-        <div className="text-center max-w-2xl mx-auto">
-          <p className="text-gray-600">
-            Upload data Anda atau tempel di bawah untuk menghasilkan wawasan dan visualisasi secara instan.
-            Berguna untuk menganalisis nilai, penjualan, atau hasil survei.
-          </p>
-        </div>
+      <p className="mb-6 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+        {t("data.description")}
+      </p>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left Column: Input */}
-          <div className="lg:col-span-1 space-y-6">
-            
-            {/* Data Input */}
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-              <div className="flex justify-between items-center">
-                <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-blue-500" />
-                  Input Data
-                </h2>
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
-                >
-                  <Upload className="w-4 h-4" />
-                  Upload File
-                </button>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileUpload}
-                  accept=".txt,.csv,.xlsx,.xls"
-                  className="hidden"
-                />
-              </div>
-              
-              <textarea
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                placeholder="Masukkan data Anda di sini..."
-                className="w-full h-64 p-4 rounded-xl border border-gray-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all resize-none font-mono text-sm"
-              />
-
-              {/* Example Buttons */}
-              <div className="flex gap-2 overflow-x-auto pb-2">
-                <button
-                  onClick={() => setInputText(EXAMPLE_STUDENT_DATA)}
-                  className="px-3 py-1.5 text-xs bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap"
-                >
-                  Example: Nilai Siswa
-                </button>
-                <button
-                  onClick={() => setInputText(EXAMPLE_SALES_DATA)}
-                  className="px-3 py-1.5 text-xs bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-100 transition-colors whitespace-nowrap"
-                >
-                  Example: Penjualan
-                </button>
-              </div>
-            </div>
-
-            {/* Context Input */}
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-              <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                <Info className="w-5 h-5 text-purple-500" />
-                Context (Recommended)
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-1">
+          <div
+            className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"
+            style={{ "--tool-accent": tool?.accent ?? "#0891b2" } as React.CSSProperties}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
+                {t("data.inputTitle")}
               </h2>
-              <textarea
-                value={context}
-                onChange={(e) => setContext(e.target.value)}
-                placeholder="Ini adalah data nilai siswa saya pada ujian sistem persamaan linear dua variabel, saya mau fokus untuk menemukan siswa yang kesusahan dalam pembelajaran ini..."
-                className="w-full h-32 p-4 rounded-xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all resize-none text-sm"
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                {t("data.upload")}
+              </button>
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+                accept=".txt,.csv,.xlsx,.xls"
+                className="hidden"
+                aria-label={t("data.upload")}
               />
             </div>
 
-            {/* Analyze Button */}
-            <button
-              onClick={handleAnalyze}
-              disabled={isLoading || !inputText}
-              className="w-full py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Analyzing...
-                </>
-              ) : (
-                <>
-                  <BarChart2 className="w-5 h-5" />
-                  Analyze Data
-                </>
-              )}
-            </button>
+            <label htmlFor="data-input" className="sr-only">
+              {t("data.inputTitle")}
+            </label>
+            <textarea
+              id="data-input"
+              value={inputText}
+              onChange={(event) => setInputText(event.target.value)}
+              placeholder={t("data.placeholder")}
+              className="h-56 w-full resize-y rounded-xl border border-border bg-background p-3 font-mono text-xs text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
 
-            {error && (
-              <div className="p-4 bg-red-50 text-red-600 rounded-xl text-sm">
-                {error}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setInputText(EXAMPLE_STUDENT_DATA)}
+                className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
+              >
+                {t("data.exampleStudent")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputText(EXAMPLE_SALES_DATA)}
+                className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
+              >
+                {t("data.exampleSales")}
+              </button>
+            </div>
           </div>
 
-          {/* Right Column: Results */}
-          <div className="lg:col-span-2 space-y-6">
-            {result ? (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                
-                {/* Graph Section */}
-                {result.graphData && (
-                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                    <h3 className="text-lg font-semibold mb-6 text-gray-800">
-                      {result.graphTitle || 'Data Visualization'}
-                    </h3>
-                    <div className="w-full overflow-hidden">
-                      {renderGraph()}
-                    </div>
-                  </div>
-                )}
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+            <label
+              htmlFor="data-context"
+              className="flex items-center gap-2 text-sm font-semibold text-foreground"
+            >
+              <Info className="h-4 w-4 text-primary" aria-hidden="true" />
+              {t("data.contextTitle")}
+            </label>
+            <textarea
+              id="data-context"
+              value={context}
+              onChange={(event) => setContext(event.target.value)}
+              placeholder={t("data.contextPlaceholder")}
+              className="h-28 w-full resize-y rounded-xl border border-border bg-background p-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
 
-                {/* Analysis Section */}
-                <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 prose prose-blue max-w-none">
-                  <h3 className="text-lg font-semibold mb-4 text-gray-800 not-prose">
-                    AI Analysis & Insights
-                  </h3>
-                  <div className="text-gray-600 leading-relaxed">
-                    <ReactMarkdown 
-                      remarkPlugins={[remarkGfm]}
-                    >
-                      {result.analysis}
-                    </ReactMarkdown>
+          <button
+            type="button"
+            onClick={() => void analyze()}
+            disabled={isLoading || !inputText.trim()}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3.5 text-sm font-semibold text-white shadow-lg transition-all hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <BarChart2 className="h-4 w-4" aria-hidden="true" />
+            )}
+            {isLoading ? t("data.analyzing") : t("data.analyze")}
+          </button>
+
+          {error ? (
+            <div
+              role="alert"
+              className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            >
+              <span>{error}</span>
+              {inputText.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => void analyze()}
+                  disabled={isLoading}
+                  className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-destructive/30 bg-background px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  {t("common.retry")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="space-y-5 lg:col-span-2">
+          {isLoading ? (
+            <div className="flex min-h-[360px] flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-8 text-muted-foreground shadow-sm">
+              <Loader2 className="h-7 w-7 animate-spin text-primary" aria-hidden="true" />
+              <span className="text-sm font-medium">{t("data.analyzing")}</span>
+            </div>
+          ) : result ? (
+            <div className="space-y-5 animate-fade-in-up">
+              {result.graph ? (
+                <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+                  <h2 className="mb-4 text-lg font-semibold text-foreground">
+                    {result.graph.graphTitle || t("data.visualizationTitle")}
+                  </h2>
+                  <div className="w-full overflow-hidden">
+                    {renderGraph(result.graph)}
                   </div>
                 </div>
+              ) : null}
+
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+                <h2 className="mb-4 text-lg font-semibold text-foreground">
+                  {t("data.analysisTitle")}
+                </h2>
+                <MarkdownRenderer content={result.analysis} className="text-[15px]" />
               </div>
-            ) : (
-              <div className="h-full min-h-[400px] flex flex-col items-center justify-center text-gray-400 bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200">
-                <BarChart2 className="w-16 h-16 mb-4 opacity-20" />
-                <p className="text-lg font-medium">Ready to analyze</p>
-                <p className="text-sm">Import data to generate insights</p>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="flex min-h-[360px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-muted/30 p-8 text-center text-muted-foreground">
+              <BarChart2 className="h-12 w-12 opacity-30" aria-hidden="true" />
+              <p className="text-base font-medium text-foreground">{t("data.ready")}</p>
+              <p className="text-sm">{t("data.readyDesc")}</p>
+            </div>
+          )}
         </div>
       </div>
+
+      {tool ? <ToolHowItWorks howItWorks={tool.howItWorks} /> : null}
     </PageWrapper>
   );
 }

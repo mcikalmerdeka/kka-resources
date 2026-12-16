@@ -1,22 +1,17 @@
-"""
-Base interface for AI agent tools.
-"""
+"""Base interface for AI agent tools."""
 from abc import ABC, abstractmethod
-from typing import Dict, Any
+from typing import Any, Dict
+
 
 class BaseTool(ABC):
-    """Abstract base class for all tools"""
-    
+    """Abstract base class for tools exposed to the model."""
+
     @abstractmethod
-    def get_definition(self) -> Dict[str, Any]:
-        """
-        Return the OpenAI function definition for this tool.
-        """
+    def definition(self) -> Dict[str, Any]:
+        """Return the Responses API function tool definition."""
         pass
 
     @abstractmethod
-    def execute(self, **kwargs) -> str:
-        """
-        Execute the tool with the given arguments.
-        """
+    async def execute(self, **kwargs: Any) -> str:
+        """Execute the tool with the given arguments."""
         pass

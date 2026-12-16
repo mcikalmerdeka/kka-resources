@@ -1,394 +1,121 @@
-# Troubleshooting Guide
+# KKA Lab — Troubleshooting
 
-Common issues and solutions for the AI Education Applications.
+Common issues and fixes for the revamped KKA Lab app (Next.js 16 frontend + FastAPI/Responses API backend).
 
-## 📋 Quick Links
+## Frontend
 
-- [Connection Issues](#connection-issues)
-- [Application Not Loading](#application-not-loading)
-- [Error Messages](#error-messages)
-- [Performance Issues](#performance-issues)
-- [Google Colab Issues](#google-colab-issues)
+### `npm run dev` / `npm run build` fails on Node version
 
----
+Next.js 16 requires Node.js **20.9+**. Use Node **22 LTS** or newer (matching the `node:22-alpine` Dockerfile).
 
-## Connection Issues
-
-### "Error: Connection timeout"
-
-**Symptoms**: Request takes too long and fails
-
-**Causes**:
-
-- Backend server may be starting up (cold start)
-- Internet connection issues
-- Server overload
-
-**Solutions**:
-
-1. Wait 30 seconds and try again
-2. Check your internet connection
-3. Try during off-peak hours
-4. If persistent, check backend status
-
-### "Error: Cannot connect to backend"
-
-**Symptoms**: Immediate connection failure
-
-**Causes**:
-
-- Wrong backend URL
-- Backend server is down
-- Network firewall blocking connection
-
-**Solutions**:
-
-1. Verify the `BACKEND_URL` is correct
-2. Check if you can access the URL in a browser
-3. Try from a different network
-4. Contact system administrator if behind firewall
-
----
-
-## Application Not Loading
-
-### Gradio Interface Doesn't Appear
-
-**Symptoms**: Code runs but no interface shows up
-
-**Causes**:
-
-- Gradio installation failed
-- Browser pop-up blocker
-- Colab rendering issue
-
-**Solutions**:
-
-1. Check installation output for errors
-2. Re-run the pip install cell
-3. Restart runtime: Runtime → Restart runtime
-4. Try in a different browser
-5. Check if pop-ups are blocked
-
-### "ModuleNotFoundError: No module named 'gradio'"
-
-**Symptoms**: Error when importing gradio
-
-**Solutions**:
-
-```python
-# Run this cell first
-%pip install -q requests gradio
-# Then restart runtime if needed
+```bash
+node --version   # should be v22+
 ```
 
----
+### API calls return 404 or hit the wrong backend
 
-## Error Messages
+The frontend rewrites `/api/*` to the backend URL in `next.config.ts`:
 
-### Rate Limit Exceeded
+1. Preferred: set `BACKEND_URL` (server-side) in `.env.local` or deployment env.
+2. Fallback: `NEXT_PUBLIC_API_URL`.
+3. Final fallback: the production Cloud Run URL.
 
-**Error Message**: "429: Too Many Requests" or "Rate limit exceeded"
+Restart `npm run dev` after editing env files.
 
-**Explanation**: Backend has rate limiting (10 requests/minute per IP) to prevent abuse and manage costs
+### 401 / 403 from the API
 
-**Solutions**:
+- `NEXT_PUBLIC_API_KEY` must match the backend `API_KEY`.
+- Missing header → `401`; wrong key → `403`.
+- After changing `.env.local`, rebuild/restart the frontend because `NEXT_PUBLIC_*` values are embedded at build time.
 
-1. Wait 1 minute before trying again
-2. Don't spam requests rapidly
-3. If teaching a class, consider:
-   - Taking turns
-   - Using screen sharing instead of individual access
-   - Requesting increased limits (see below)
+### 429 Too Many Requests
 
-**For Teachers**: If you need higher limits for classroom use, contact the project maintainer with:
+The backend allows **10 requests per minute per IP**. Wait ~60 seconds, or for classroom demos use screen sharing / request a higher limit by deploying your own backend instance.
 
-- Your school/institution
-- Number of students
-- Intended use case
+### 502 / 504 or "model ran out of tokens while thinking"
 
-### "OpenAI API key not configured"
+- **502/504**: the AI service was temporarily unavailable or timed out (60s backend timeout). Retry, or lower the **Thinking effort** in the AI settings bar.
+- **Token budget**: reasoning tokens count toward `max_tokens` (default 2000). At `high`/`xhigh`/`max` effort, complex tasks may exhaust the budget before producing text. Lower the thinking effort or raise `max_tokens` in the request.
+- Check backend logs and `OPENAI_API_KEY`.
 
-**Error Message**: "500: OpenAI API key not configured"
+### Thinking effort selection seems ignored
 
-**Explanation**: Backend server is missing API configuration
+- The selection is stored in `localStorage` under `kka-thinking-effort` and sent as `reasoning_effort` on every request.
+- Verify in browser devtools → Network → request payload.
+- If the backend rejects an unknown value, confirm you are on the updated backend (effort is validated; invalid values return 422).
 
-**Solutions**:
+### Web search not returning results
 
-1. If you're a student/teacher using the shared backend, report this to your instructor
-2. If you're self-hosting, ensure `OPENAI_API_KEY` environment variable is set
-3. Check backend health: Visit `{BACKEND_URL}/health` in browser
+- Web search uses **Tavily** (free tier quota) through `use_search: true`.
+- Set `TAVILY_API_KEY` on the backend; when missing, the model receives an explanatory tool message instead of crashing.
+- Simple Chatbot has a search toggle; Fact-Check Detective has an optional search toggle.
+- If Tavily's quota is exhausted or the key is invalid, turn off search and rely on model knowledge / other sources.
 
-### Invalid Response Format
+### Language toggle or dark mode resets / flashes
 
-**Symptoms**: Response is empty, malformed, or contains unexpected text
+- Preferences are stored in `localStorage`: `kka-locale`, `kka-theme`, `kka-thinking-effort`.
+- An inline script in `layout.tsx` applies the stored theme/language before hydration to avoid flashes.
+- If localStorage is blocked (private mode/extension), the app falls back to defaults: Indonesian, system theme, low effort.
+- Use the header toggles or clear site data to reset preferences.
 
-**Causes**:
+### `npm run typecheck` complains about stale `.next` route types
 
-- Backend API change
-- Model returned unexpected format
-- Prompt engineering issue
+If you deleted/renamed routes while a dev server was running, remove the generated cache and re-run:
 
-**Solutions**:
+```bash
+rm -rf .next    # PowerShell: Remove-Item -Recurse -Force .next
+npm run typecheck
+```
 
-1. Try a simpler prompt
-2. Check if the issue persists with different inputs
-3. Clear outputs and restart: Runtime → Restart and run all
-4. Report the exact input that caused the issue
+### Lint fails with unescaped quote errors
 
----
+Do not disable rules. Use typographic quotes/HTML entities in JSX text or move long copy into localized data modules. Baseline should be 0 errors / 0 warnings.
 
-## Performance Issues
+### Charts or code editor look unreadable in dark mode
 
-### Slow Response Times
+Ensure you are using `var(--chart-*)` colors and the `.code-editor` overrides in `globals.css`; hardcoded light colors should be replaced with semantic tokens (`bg-card`, `text-foreground`, `border-border`, etc.).
 
-**Symptoms**: Takes longer than 10 seconds to get a response
+## Backend
 
-**Causes**:
+### Missing `OPENAI_API_KEY` / configuration errors
 
-- Model processing time (normal for long inputs)
-- Server cold start
-- High server load
+- `/health` shows `openai_configured`, `api_key_configured`, `tavily_configured`, and `model`.
+- Set env vars in `backend/.env` (for `deploy.ps1`) or your shell/Cloud Run service.
+- Missing `API_KEY` → JSON `500` "API key not set".
 
-**Solutions**:
-
-1. **For first request**: Wait up to 30 seconds (cold start)
-2. **For subsequent requests**: Should be faster
-3. **Reduce input size**: Shorter prompts = faster responses
-4. **Off-peak usage**: Try during less busy times
-
-**Normal Response Times**:
-
-- Simple Chatbot: 2-5 seconds
-- Story Generator: 5-10 seconds
-- Code Explainer: 3-8 seconds
-- Math Tutor: 3-7 seconds
-- Language Translator: 2-5 seconds
-- Quiz Generator: 5-15 seconds
-
-### Colab Disconnects
-
-**Symptoms**: "Runtime disconnected" message
-
-**Causes**:
-
-- Colab timeout (90 minutes of inactivity)
-- Poor internet connection
-- Browser tab suspended
-
-**Solutions**:
-
-1. Click "Reconnect"
-2. Run cells again from top
-3. Keep browser tab active
-4. For long sessions, move mouse occasionally
-
----
-
-## Google Colab Issues
-
-### "Runtime Error: Resource Exhausted"
-
-**Symptoms**: Colab runs out of memory or resources
-
-**Solutions**:
-
-1. Our applications use minimal resources, this shouldn't happen
-2. If it does: Runtime → Restart runtime
-3. Close other browser tabs
-4. Try Colab Pro if consistently having issues
-
-### Cannot Save Notebooks
-
-**Symptoms**: Changes not saving or "Failed to save" error
-
-**Causes**:
-
-- Not signed into Google
-- Network issues
-- Colab service issues
-
-**Solutions**:
-
-1. Sign in to Google Account
-2. File → Save a copy in Drive
-3. Download notebook: File → Download → Download .ipynb
-4. Try again later if Colab is having issues
-
-### "Warning: This notebook was not authored by Google"
-
-**Symptoms**: Warning banner when opening notebook
-
-**Explanation**: This is normal for notebooks from GitHub
-
-**Solutions**:
-
-1. Review the code (it's safe!)
-2. Click "Run anyway"
-3. Only open notebooks from trusted sources
-
----
-
-## Application-Specific Issues
-
-### Simple Chatbot
-
-**Issue**: Responses are too short/long
-
-**Solution**: This is configured in the backend. Responses are limited to 250-400 tokens depending on education level.
-
-### Story Generator
-
-**Issue**: Stories don't match the theme
-
-**Solution**: Be more specific in your prompts. Try adding more details about what you want.
-
-### Code Explainer
-
-**Issue**: Explanation is too technical/simple
-
-**Solution**: Change the "Explanation Level" dropdown to match your needs.
-
-### Math Tutor
-
-**Issue**: Wrong answer provided
-
-**Solution**:
-
-1. AI can make mistakes in complex calculations
-2. Always verify with another method
-3. Report persistent errors with specific problem
-4. Focus on understanding the methodology, not just the answer
-
-### Language Translator
-
-**Issue**: Translation sounds unnatural
-
-**Solution**:
-
-1. This is common with AI translation
-2. Try enabling "cultural notes" for context
-3. Understand that translation is an art, not a science
-
-### Quiz Generator
-
-**Issue**: Questions are not relevant or too easy/hard
-
-**Solution**:
-
-1. Be more specific in topic description
-2. Adjust difficulty setting
-3. Review and edit generated questions before use
-4. Provide more context in the prompt
-
----
-
-## For Developers/Self-Hosters
-
-### Backend Deployment Issues
-
-**Setting up your own backend**:
-
-1. **Cloud Run Deployment**:
+### Tests
 
 ```bash
 cd backend
-gcloud run deploy educational-llm-proxy \
-  --source . \
-  --platform managed \
-  --region asia-southeast2 \
-  --allow-unauthenticated \
-  --set-env-vars OPENAI_API_KEY=your-key-here
+uv sync
+uv run pytest -q
 ```
 
-2. **Local Testing**:
+The tests mock OpenAI via `httpx.MockTransport` and patch Tavily, so they need no real API keys or network calls.
+
+### Resetting dependencies
 
 ```bash
 cd backend
-pip install -r requirements.txt
-export OPENAI_API_KEY=your-key-here
-uvicorn main:app --reload
+uv sync              # install from uv.lock
+uv export --no-hashes --no-dev --format requirements-txt -o requirements.txt
 ```
 
-### Rate Limiting Configuration
+### Cloud Run deployment
 
-Edit `backend/main.py`:
+`deploy.ps1` deploys with `gcloud run deploy`. Use a **60s timeout** so higher thinking efforts have time to complete:
 
-```python
-# Change from 10/minute to desired rate
-@limiter.limit("10/minute")
+```powershell
+gcloud run services update llm-proxy --region us-central1 --timeout 60
 ```
 
-### Model Configuration
+### Privacy
 
-To change models or parameters:
+Every OpenAI Responses request sets `store: false`; the backend keeps no conversation storage. Logs contain request path/method/status/timing, not prompts.
 
-```python
-# In backend/models.py
-class ChatRequest(BaseModel):
-    model: str = "gpt-6-luna"  # Change default model
-    max_tokens: int = 250  # Change token limit
-    temperature: float = 0.5  # Change creativity (only sent when reasoning_effort is "none")
-    reasoning_effort: str = "low"  # Thinking effort: none, low, medium, high, xhigh, max
-```
+## Where to learn more
 
----
-
-## Getting Help
-
-### Before Asking for Help
-
-1. Check this troubleshooting guide
-2. Read the teacher guide
-3. Try in a fresh Colab notebook
-4. Note the exact error message
-
-### How to Report Issues
-
-Include:
-
-1. **Which application** you were using
-2. **Exact error message** (screenshot helpful)
-3. **What you were trying to do**
-4. **Steps to reproduce** the problem
-5. **When it started happening**
-
-### Where to Get Help
-
-- **GitHub Issues**: [Create an issue](https://github.com/your-repo/issues)
-- **Teacher/Instructor**: Ask your teacher first
-- **Documentation**: Review the teacher guide and README
-
----
-
-## Preventive Measures
-
-### Best Practices
-
-1. **Test before class**: Always run through the notebook before teaching
-2. **Have backups**: Keep offline examples ready
-3. **Set expectations**: Tell students these are experimental tools
-4. **Monitor usage**: Watch for rate limiting with large classes
-5. **Stay updated**: Pull latest changes from repository
-
-### Maintenance
-
-- **Check for updates**: Pull from GitHub regularly
-- **Test periodically**: Ensure backend is responsive
-- **Review logs**: Check Cloud Run logs for errors
-- **Update dependencies**: Keep libraries current
-
----
-
-## Still Having Issues?
-
-If you've tried everything in this guide and still have problems:
-
-1. **Check project status**: Look for announcements in the README
-2. **Search existing issues**: Someone may have solved it already
-3. **Create an issue**: Provide detailed information
-4. **Contact maintainer**: For urgent/sensitive issues
-
----
-
-**Remember**: Technology isn't perfect, and that's okay! Teaching moments can come from troubleshooting together. Model problem-solving and critical thinking when issues arise.
+- [`../README.md`](../README.md) — project overview and quick start
+- [`../backend/README.md`](../backend/README.md) — API reference and backend development
+- [`../frontend/README.md`](../frontend/README.md) — frontend structure and scripts
+- [`teacher_guide.md`](teacher_guide.md) — classroom usage guide
