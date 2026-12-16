@@ -170,7 +170,6 @@ const id = {
   "footer.location": "Indonesia",
   "footer.openSource": "Sumber terbuka di GitHub",
   "footer.rights": "© {year} Koding dan Kecerdasan Artificial. Pendidikan Sumber Terbuka.",
-  "footer.madeWith": "Dibuat dengan penuh semangat untuk siswa Indonesia",
   "footer.allTools": "Semua alat",
   "footer.allTheory": "Semua teori",
 
@@ -501,7 +500,6 @@ const en: Record<TranslationKey, string> = {
   "footer.location": "Indonesia",
   "footer.openSource": "Open Source on GitHub",
   "footer.rights": "© {year} Koding dan Kecerdasan Artificial. Open Source Education.",
-  "footer.madeWith": "Made with care for Indonesian students",
   "footer.allTools": "All tools",
   "footer.allTheory": "All theory",
 

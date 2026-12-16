@@ -129,13 +129,9 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-border py-6 sm:flex-row">
-          <p className="text-center text-sm text-muted-foreground sm:text-left">
+        <div className="py-6 text-center sm:text-left">
+          <p className="text-sm text-muted-foreground">
             {t("footer.rights", { year: currentYear })}
-          </p>
-          <p className="flex items-center gap-1 text-sm text-muted-foreground">
-            {t("footer.madeWith")}
-            <Heart className="h-3.5 w-3.5 fill-red-400 text-red-400" aria-hidden="true" />
           </p>
         </div>
       </div>
