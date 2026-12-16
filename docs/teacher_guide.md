@@ -4,7 +4,7 @@ A practical guide for using KKA Lab in Indonesian classrooms (Fase C–F).
 
 ## Quick Start
 
-1. Open https://kka-lab.xyz/ (or your school's deployment).
+1. Open https://kka-frontend.vercel.app/ (or your school's deployment).
 2. Use the header controls to choose:
    - **ID / EN** — switch the whole app (including AI replies) between Bahasa Indonesia and English.
    - **Moon / Sun** — switch between light and dark mode.

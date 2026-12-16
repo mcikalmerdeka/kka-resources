@@ -2,7 +2,7 @@
 
 Interactive AI education platform for the Indonesian **Koding dan Kecerdasan Artifisial (KKA)** curriculum, covering **Fase C–F** (Kelas 5 SD – Kelas 12 SMA/SMK).
 
-**Web App:** https://kka-lab.xyz/
+**Web App:** https://kka-frontend.vercel.app/
 
 ## Highlights
 
